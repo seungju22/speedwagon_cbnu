@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPEEDWAGON 셔틀 버튼 패널</title>
+<style>
+  :root {
+    --bg: #15171a;
+    --steel-1: #c9cdd2;
+    --steel-2: #9aa0a7;
+    --steel-3: #e4e7ea;
+    --ink: #1d2126;
+    --ink-soft: #4a525b;
+    --amber: #ffb02e;
+    --amber-glow: rgba(255, 176, 46, .55);
+    --green: #3ddc6a;
+    --green-glow: rgba(61, 220, 106, .5);
+    --blue: #4c8dff;
+    --red: #e5483b;
+    --led-bg: #0b0c0d;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: #e9ecef;
+    font-family: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+  body { padding: 18px; min-height: 100vh; }
+  .wrap { max-width: 1240px; margin: 0 auto; display: grid; gap: 16px; }
+
+  header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  header h1 { font-size: 17px; margin: 0; letter-spacing: .12em; font-weight: 700; }
+  header h1 small { font-weight: 400; color: #8c949c; letter-spacing: .02em; margin-left: 6px; }
+  .pill { font-size: 12px; padding: 4px 10px; border-radius: 99px; background: #23272c; color: #aab2ba;
+    display: inline-flex; align-items: center; gap: 6px; }
+  .pill i { width: 8px; height: 8px; border-radius: 50%; background: #666; display: inline-block; }
+  .pill.on i { background: var(--green); box-shadow: 0 0 8px var(--green-glow); }
+  .pill.bad i { background: var(--red); }
+  .spacer { flex: 1; }
+  #retry { display: none; background: var(--red); color: #fff; border: 0; border-radius: 8px; padding: 6px 12px;
+    font: inherit; font-size: 13px; cursor: pointer; }
+
+  /* ---------- LED display (엘리베이터 층 표시기) ---------- */
+  .display { background: var(--led-bg); border-radius: var(--radius); padding: 16px 22px;
+    display: grid; grid-template-columns: auto 1fr auto; gap: 22px; align-items: center;
+    border: 1px solid #000; box-shadow: inset 0 0 0 3px #26292d, inset 0 2px 18px rgba(0,0,0,.9); }
+  .led { font-family: "DSEG7 Classic", "Consolas", "DejaVu Sans Mono", monospace; color: var(--amber);
+    text-shadow: 0 0 6px var(--amber-glow), 0 0 18px var(--amber-glow); }
+  .floor { display: flex; align-items: center; gap: 10px; }
+  .floor .arrow { font-size: 34px; width: 36px; text-align: center; transition: opacity .2s; }
+  .floor .num { font-size: 64px; font-weight: 700; line-height: 1; min-width: 46px; text-align: center; }
+  .readout .line1 { font-size: 24px; font-weight: 600; }
+  .readout .line2 { font-size: 14px; color: #c58a25; margin-top: 4px; text-shadow: none; }
+  .door { display: flex; align-items: center; gap: 12px; }
+  .door-ico { width: 54px; height: 44px; border: 2px solid #3a3f45; border-radius: 4px; position: relative;
+    overflow: hidden; background: #050505; }
+  .door-ico span { position: absolute; top: 0; bottom: 0; width: 50%; background: linear-gradient(90deg, #9aa0a7, #d6dade);
+    transition: transform .45s ease; }
+  .door-ico span:first-child { left: 0; border-right: 1px solid #555; }
+  .door-ico span:last-child { right: 0; border-left: 1px solid #555; }
+  .door.open .door-ico span:first-child { transform: translateX(-88%); }
+  .door.open .door-ico span:last-child { transform: translateX(88%); }
+  .door.open .door-ico { border-color: var(--green); box-shadow: 0 0 10px var(--green-glow); }
+  .door-txt { font-size: 15px; min-width: 92px; }
+  .door-txt b { display: block; font-size: 22px; }
+
+  /* ---------- 본문 3열 ---------- */
+  .grid { display: grid; grid-template-columns: 1.05fr .95fr 1.15fr; gap: 16px; align-items: start; }
+  @media (max-width: 1080px) { .grid { grid-template-columns: 1fr 1fr; } .side { grid-column: 1 / -1; } }
+  @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } .display { grid-template-columns: auto 1fr; }
+    .door { grid-column: 1 / -1; } }
+
+  .card { border-radius: var(--radius); padding: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 13px; letter-spacing: .14em; font-weight: 700; text-transform: uppercase; }
+  .card h2 small { letter-spacing: 0; font-weight: 400; margin-left: 6px; text-transform: none; }
+
+  /* 스테인리스 판 */
+  .steel { color: var(--ink);
+    background:
+      repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 1px, rgba(0,0,0,.035) 1px 2px),
+      linear-gradient(160deg, var(--steel-3), var(--steel-1) 45%, var(--steel-2));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 6px 22px rgba(0,0,0,.45); }
+  .steel h2 { color: #3b4249; }
+  .steel h2 small { color: #59616a; }
+
+  /* ---------- 둥근 버튼 ---------- */
+  .btn { -webkit-tap-highlight-color: transparent; user-select: none; touch-action: manipulation;
+    width: 64px; height: 64px; border-radius: 50%; border: 0; cursor: pointer; position: relative;
+    font: inherit; color: #2c3238; font-weight: 700; font-size: 22px;
+    background: radial-gradient(circle at 50% 38%, #f4f6f8, #c3c8cd 70%, #a9afb5);
+    box-shadow: 0 0 0 3px #8d949b, 0 0 0 5px #d9dde1, 0 3px 6px rgba(0,0,0,.35);
+    transition: transform .06s, box-shadow .2s, color .2s; }
+  .btn:active, .btn.down { transform: translateY(1px) scale(.97); }
+  .btn.lit { color: #a45c00;
+    box-shadow: 0 0 0 3px var(--amber), 0 0 0 5px #d9dde1, 0 0 18px 4px var(--amber-glow), 0 3px 6px rgba(0,0,0,.35); }
+  .btn.here { color: #137a34;
+    box-shadow: 0 0 0 3px var(--green), 0 0 0 5px #d9dde1, 0 0 18px 4px var(--green-glow), 0 3px 6px rgba(0,0,0,.35); }
+  .btn:focus-visible { outline: 3px solid var(--blue); outline-offset: 5px; }
+
+  /* ---------- 차 안 패널 (COP) ---------- */
+  .cop-keys { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px 10px; justify-items: center; }
+  .key { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+  .key label { font-size: 13px; font-weight: 600; color: #39414a; text-align: center; line-height: 1.2; }
+  .key label small { display: block; font-weight: 400; font-size: 11px; color: #5d666f; }
+  .rule { height: 1px; background: linear-gradient(90deg, transparent, #8d949b, transparent); margin: 18px 0; }
+  .door-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; justify-items: center; }
+  .door-keys .btn { font-size: 15px; letter-spacing: -1px; }
+  .bell-row { display: flex; justify-content: center; margin-top: 18px; }
+  .btn.bell { width: 96px; height: 96px; font-size: 15px; color: #fff; line-height: 1.15;
+    background: radial-gradient(circle at 50% 38%, #ff7a6e, #d23b2f 65%, #a92a20);
+    box-shadow: 0 0 0 3px #7c1f18, 0 0 0 6px #d9dde1, 0 4px 10px rgba(0,0,0,.4); }
+  .btn.bell.lit { box-shadow: 0 0 0 3px #ffd7a0, 0 0 0 6px #d9dde1, 0 0 26px 8px rgba(255,90,70,.6); }
+  .btn.bell b { display: block; font-size: 20px; letter-spacing: .06em; }
+  .hint { font-size: 12px; color: #4f575f; text-align: center; margin-top: 10px; }
+
+  /* ---------- 정류장 호출 (승강장 버튼) ---------- */
+  .halls { display: grid; gap: 10px; }
+  .hall { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 12px;
+    padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.35);
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); transition: background .25s; }
+  .hall .no { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center;
+    background: #2b3036; color: #e9ecef; font-weight: 700; font-size: 18px; }
+  .hall .nm { font-weight: 700; font-size: 15px; }
+  .hall .sub { font-size: 12px; color: #4f575f; margin-top: 2px; }
+  .hall.here { background: rgba(61,220,106,.28); }
+  .hall.next .no { background: var(--blue); }
+  .hall.req { background: rgba(255,176,46,.28); }
+  .hall .btn { width: 50px; height: 50px; font-size: 18px; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 5px; margin-right: 4px;
+    background: #2b3036; color: #fff; font-weight: 600; }
+  .tag.wait { background: #b26a00; } .tag.off { background: #2f6fd8; } .tag.here { background: #1d8b45; }
+
+  /* ---------- 노선 / 안내 ---------- */
+  .side { display: grid; gap: 16px; }
+  .dark { background: #1d2024; border: 1px solid #2a2e33; }
+  .dark h2 { color: #9aa3ab; }
+  .dark h2 small { color: #6f7880; }
+  svg { width: 100%; height: auto; display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: #8d959c; margin-top: 8px; }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+  #log { list-style: none; margin: 0; padding: 0; max-height: 250px; overflow: auto; font-size: 13px; }
+  #log li { padding: 6px 0; border-bottom: 1px solid #2a2e33; display: grid; grid-template-columns: 62px 1fr; gap: 8px; }
+  #log li time { color: #6f7880; font-variant-numeric: tabular-nums; }
+  #log li.warn span { color: var(--amber); }
+  #log li.error span { color: #ff7b70; }
+  #log li.fresh { animation: fresh 1.2s ease; }
+  @keyframes fresh { from { background: rgba(255,176,46,.18); } to { background: transparent; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>SPEEDWAGON SHUTTLE <small>CARLA · 엘리베이터식 버튼 패널</small></h1>
+    <span class="spacer"></span>
+    <button id="retry" type="button">다시 시도 (retry)</button>
+    <span class="pill" id="mode"><i></i><span>AUTO</span></span>
+    <span class="pill" id="conn"><i></i><span>연결 중</span></span>
+  </header>
+
+  <section class="display" aria-live="polite">
+    <div class="floor led"><span class="arrow" id="arrow">▶</span><span class="num" id="num">-</span></div>
+    <div class="readout led">
+      <div class="line1" id="line1">연결 중...</div>
+      <div class="line2" id="line2"></div>
+    </div>
+    <div class="door" id="door">
+      <div class="door-ico"><span></span><span></span></div>
+      <div class="door-txt led"><b id="doorTxt">닫힘</b><span id="doorSub"></span></div>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="card steel">
+      <h2>정류장 호출 <small>승강장에서 기다리는 사람이 누름</small></h2>
+      <div class="halls" id="halls"></div>
+    </section>
+
+    <section class="card steel">
+      <h2>차 안 패널 <small>탄 사람이 누름</small></h2>
+      <div class="cop-keys" id="copKeys"></div>
+      <div class="rule"></div>
+      <div class="door-keys">
+        <div class="key">
+          <button class="btn" id="openBtn" type="button" aria-label="문열림 (누르고 있으면 계속 열림)">◀|▶</button>
+          <label>문열림<small>누르고 있으면 계속</small></label>
+        </div>
+        <div class="key">
+          <button class="btn" id="closeBtn" type="button" aria-label="문닫힘">▶|◀</button>
+          <label>문닫힘<small>바로 닫고 출발</small></label>
+        </div>
+      </div>
+      <div class="bell-row">
+        <button class="btn bell" id="bellBtn" type="button" aria-label="하차벨"><b>STOP</b>하차벨</button>
+      </div>
+      <div class="hint">도착지를 안 누르고 타면 문을 닫고 제자리에서 기다립니다.</div>
+    </section>
+
+    <div class="side">
+      <section class="card dark">
+        <h2>노선 <small>정류장 위치와 셔틀 (선은 순서만 나타낸 개략)</small></h2>
+        <svg id="map" viewBox="0 0 100 100" role="img" aria-label="셔틀 노선 개략도"></svg>
+        <div class="legend">
+          <span><i style="background:var(--green)"></i>정차 중</span>
+          <span><i style="background:var(--blue)"></i>다음 정차</span>
+          <span><i style="background:var(--amber)"></i>눌린 정류장</span>
+          <span><i style="background:#6b7279"></i>요청 없음</span>
+        </div>
+      </section>
+      <section class="card dark">
+        <h2>안내</h2>
+        <ul id="log"></ul>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+const STATE_KO = { IDLE: "대기", STARTING: "출발 준비", MOVING: "운행 중", DWELL: "정차 중", HALTED: "멈춤" };
+let S = null, lastMsg = 0, built = false, failCount = 0;
+const $ = (id) => document.getElementById(id);
+
+async function send(cmd, stop) {
+  try {
+    await fetch("/api/cmd", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(stop ? { cmd, stop } : { cmd }) });
+  } catch (e) { /* 연결 끊김은 폴링에서 표시 */ }
+  poll();
+}
+
+function fmtEta(sec) {
+  if (sec <= 0) return "지금 여기";
+  if (sec < 60) return "1분 이내";
+  return `약 ${Math.round(sec / 60)}분`;
+}
+
+function build(stops) {
+  const halls = $("halls"), keys = $("copKeys");
+  halls.innerHTML = ""; keys.innerHTML = "";
+  for (const s of stops) {
+    const h = document.createElement("div");
+    h.className = "hall"; h.id = "hall" + s.key;
+    h.innerHTML = `<div class="no">${s.key}</div>
+      <div><div class="nm">${s.name}</div><div class="sub" id="hsub${s.key}"></div></div>
+      <button class="btn" type="button" id="call${s.key}" aria-label="${s.name} 정류장 호출">▼</button>`;
+    halls.appendChild(h);
+    h.querySelector("button").addEventListener("click", (e) => { e.currentTarget.classList.add("lit"); send("call", s.key); });
+
+    const k = document.createElement("div");
+    k.className = "key";
+    k.innerHTML = `<button class="btn" type="button" id="dest${s.key}" aria-label="${s.name}에서 내리기">${s.key}</button>
+      <label>${s.name}</label>`;
+    keys.appendChild(k);
+    k.querySelector("button").addEventListener("click", (e) => { e.currentTarget.classList.add("lit"); send("dest", s.key); });
+  }
+  buildMap(stops);
+  built = true;
+}
+
+// ---------- 노선 개략도 ----------
+let proj = null;
+function buildMap(stops) {
+  const xs = stops.map(s => s.x), ys = stops.map(s => s.y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const pad = 70, W = maxX - minX + pad * 2, H = maxY - minY + pad * 2;
+  proj = (x, y) => [x - minX + pad, maxY - y + pad];  // 지도 y 위쪽 -> svg y 아래쪽
+  const svg = $("map");
+  svg.setAttribute("viewBox", `0 0 ${W.toFixed(0)} ${H.toFixed(0)}`);
+  const pts = stops.map(s => proj(s.x, s.y));
+  let html = `<polygon points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="#3a4048" stroke-width="5" stroke-dasharray="14 10" stroke-linejoin="round"/>`;
+  // 순서 화살표 (구간 가운데)
+  pts.forEach((p, i) => {
+    const q = pts[(i + 1) % pts.length], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
+    const a = Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI;
+    html += `<path d="M -9 -8 L 9 0 L -9 8 Z" fill="#4a525b" transform="translate(${mx} ${my}) rotate(${a})"/>`;
+  });
+  stops.forEach((s, i) => {
+    const [x, y] = pts[i];
+    html += `<g id="m${s.key}"><circle cx="${x}" cy="${y}" r="20" fill="#6b7279" stroke="#15171a" stroke-width="4"/>
+      <text x="${x}" y="${y + 7}" text-anchor="middle" font-size="20" font-weight="700" fill="#15171a">${s.key}</text>
+      <text x="${x}" y="${y - 30}" text-anchor="middle" font-size="22" fill="#c9cfd5">${s.name}</text></g>`;
+  });
+  html += `<g id="car" style="display:none"><circle r="26" fill="rgba(255,230,90,.18)"/>
+    <path d="M 18 0 L -12 -12 L -6 0 L -12 12 Z" fill="#ffe65a" stroke="#15171a" stroke-width="2"/></g>`;
+  svg.innerHTML = html;
+}
+
+function render(s) {
+  if (!built) build(s.stops);
+  const names = Object.fromEntries(s.stops.map(x => [x.key, x.name]));
+  const reqs = s.requests || {};
+  const here = s.state === "DWELL" ? s.dwell_key : (s.state === "IDLE" ? s.cur : null);
+  const nextKey = ["MOVING", "STARTING", "HALTED"].includes(s.state) ? s.goal : null;
+
+  // 표시기
+  const shown = nextKey || here || s.cur || "-";
+  $("num").textContent = shown;
+  $("arrow").textContent = s.state === "MOVING" || s.state === "STARTING" ? "▶" : "■";
+  $("arrow").style.opacity = s.state === "MOVING" ? (Date.now() % 1000 < 600 ? 1 : .35) : 1;
+  let l1 = "", l2 = "";
+  if (s.state === "DWELL") {
+    l1 = `${names[here]} 정차 중`;
+    l2 = s.door_held ? "문 잡는 중 · 놓으면 출발 준비" : `${s.dwell_left.toFixed(0)}초 뒤 문 닫힘`;
+  } else if (s.state === "MOVING" || s.state === "STARTING") {
+    l1 = `다음 정차 ${names[s.goal] || "-"}`;
+    l2 = `${STATE_KO[s.state]} · ${(s.speed * 3.6).toFixed(0)} km/h`;
+    const via = (s.leg_stops || []).filter(k => !(s.passed || []).includes(k)).map(k => names[k]);
+    if (via.length) l2 += ` · 지나감 ${via.join(", ")}`;
+  } else if (s.state === "IDLE") {
+    l1 = `${names[s.cur]} 대기`;
+    l2 = s.await_dest ? "내릴 정류장 버튼을 눌러 주세요" : "호출을 기다리는 중";
+  } else if (s.state === "HALTED") {
+    l1 = "출발하지 못해 멈춤"; l2 = "Autoware 상태 확인 뒤 다시 시도";
+  }
+  $("line1").textContent = l1; $("line2").textContent = l2;
+  $("door").classList.toggle("open", !!s.door_open);
+  $("doorTxt").textContent = s.door_open ? "열림" : "닫힘";
+  $("doorSub").textContent = s.door_open ? (s.door_held ? "잡는 중" : `${s.dwell_left.toFixed(0)}s`) : "";
+  $("retry").style.display = s.state === "HALTED" ? "inline-block" : "none";
+
+  const mode = $("mode");
+  mode.classList.toggle("on", !!s.autonomous);
+  mode.querySelector("span").textContent = s.autonomous ? "자율주행" : "정지 모드";
+
+  // 버튼 불
+  for (const st of s.stops) {
+    const k = st.key, r = reqs[k];
+    $("call" + k).classList.toggle("lit", !!(r && r.station));
+    $("call" + k).classList.toggle("here", k === here && s.door_open);
+    $("dest" + k).classList.toggle("lit", !!(r && (r.dest || r.inside)));
+    $("dest" + k).classList.toggle("here", k === here && s.door_open);
+    const hall = $("hall" + k);
+    hall.classList.toggle("here", k === here);
+    hall.classList.toggle("next", k === nextKey);
+    hall.classList.toggle("req", !!r && k !== here);
+    let sub = "";
+    if (k === here) sub += `<span class="tag here">${s.door_open ? "문 열림" : "여기 대기"}</span>`;
+    if (r && r.station) sub += `<span class="tag wait">호출 ${r.age}초</span>`;
+    if (r && (r.dest || r.inside)) sub += `<span class="tag off">내릴 사람</span>`;
+    if (k !== here) sub += `도착 ${fmtEta(s.eta[k])}`;
+    $("hsub" + k).innerHTML = sub;
+
+    const g = $("m" + k);
+    if (g) {
+      const c = k === here && s.door_open ? "#3ddc6a" : k === nextKey ? "#4c8dff" : r ? "#ffb02e" : "#6b7279";
+      g.querySelector("circle").setAttribute("fill", c);
+    }
+  }
+  const anyInside = Object.values(reqs).some(r => r.inside);
+  $("bellBtn").classList.toggle("lit", anyInside);
+  $("openBtn").classList.toggle("here", !!s.door_open);
+
+  // 셔틀 위치
+  const car = $("car");
+  if (s.pose && proj) {
+    const [x, y] = proj(s.pose.x, s.pose.y);
+    car.style.display = "";
+    car.setAttribute("transform", `translate(${x} ${y}) rotate(${-s.pose.yaw})`);
+  } else if (car) car.style.display = "none";
+
+  // 안내
+  const log = $("log");
+  for (const m of s.msgs || []) {
+    lastMsg = Math.max(lastMsg, m.id);
+    const li = document.createElement("li");
+    li.className = m.level + " fresh";
+    li.innerHTML = `<time>${m.t}</time><span></span>`;
+    li.querySelector("span").textContent = m.text;
+    log.prepend(li);
+  }
+  while (log.children.length > 40) log.lastChild.remove();
+}
+
+let polling = false;
+async function poll() {
+  if (polling) return;
+  polling = true;
+  try {
+    const r = await fetch(`/api/state?since=${lastMsg}`, { cache: "no-store" });
+    S = await r.json();
+    render(S);
+    failCount = 0;
+    $("conn").className = "pill on"; $("conn").querySelector("span").textContent = "셔틀 노드 연결됨";
+  } catch (e) {
+    if (++failCount > 2) {
+      $("conn").className = "pill bad"; $("conn").querySelector("span").textContent = "노드 연결 끊김";
+    }
+  } finally { polling = false; }
+}
+
+// 문열림: 누르고 있는 동안 계속 열림 (엘리베이터처럼)
+(function () {
+  const b = $("openBtn");
+  let down = false;
+  const press = (e) => { e.preventDefault(); if (down) return; down = true; b.classList.add("down"); send("open_press"); };
+  const release = () => { if (!down) return; down = false; b.classList.remove("down"); send("open_release"); };
+  b.addEventListener("pointerdown", press);
+  ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, release));
+  b.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") press(e); });
+  b.addEventListener("keyup", (e) => { if (e.key === " " || e.key === "Enter") release(); });
+  window.addEventListener("blur", release);
+})();
+$("closeBtn").addEventListener("click", () => send("close"));
+$("bellBtn").addEventListener("click", (e) => { e.currentTarget.classList.add("lit"); send("bell"); });
+$("retry").addEventListener("click", () => send("retry"));
+
+poll();
+setInterval(poll, 400);
+</script>
+</body>
+</html>

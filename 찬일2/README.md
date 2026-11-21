@@ -10,7 +10,150 @@
 |---|---|---|---|
 | `v2/` | `shuttle_v2_stopbutton.py` | Autoware 샘플 맵 (sample-map-planning) | 출발지 → 도착지 호출, 정류장 정차 + 정차 버튼 |
 | `v3/` | `shuttle_v2_loop6.py` | 팀 맵 `OpenDriveMap_v33d_loop` (순환 노선 v3.3d) | 순환 노선 + 정류장 호출 버튼 + 차 안 도착지 버튼 (중간발표 시연 버전) |
-| `v3/` | `shuttle_v2_loop7.py` | 위와 같음 | loop6 + 도착지 미입력 시 문 닫고 제자리 대기 (**최신**) |
+| `v3/` | `shuttle_v2_loop7.py` | 위와 같음 | loop6 + 도착지 미입력 시 문 닫고 제자리 대기 |
+| `v4/` | `shuttle_v2_loop8.py` | 위와 같음 (정류장 6개) | loop7 + 버튼 GUI, 비상정지, 버튼 취소, 하차벨, 대기 장소 (**최신**) |
+| `v4/` | `run_loop8.sh` | | loop8 실행 스크립트 (초기 위치 → GUI 라이브러리 → 실행) |
+
+---
+
+## v4: 버튼 GUI 셔틀 (`v4/shuttle_v2_loop8.py`)
+
+![loop8 버튼 패널](v4/img/loop8_ui.png)
+
+*Autoware Planning Simulator 에서 loop8 을 실행한 화면 (11/15). 이 캡처 뒤에 정류장 호출 버튼이 ▲▼ 방향 버튼으로 바뀌었고, 하차벨이 정류장 버튼과 따로 동작하게 바뀌었다.*
+
+### loop7 에서 바뀐 것
+
+- **정류장 6개**: 1 정문 → 2 양성재 → 3 후문 → 4 도서관남문 → 5 도서관북문 → **6 개성재** → 1 …
+  좌표와 구간 거리는 `규민/handoff3/map/data/routes/circulation_v33d_r1.yaml` 에서 가져왔다.
+- **버튼 GUI** (tkinter): 터미널에 글자를 치는 대신 버튼 창에서 누른다. 터미널 입력도 그대로 된다.
+- **비상정지**: 어느 상태에서든 바로 정지 모드로 바꾸고, 출발 준비 중이던 작업도 끊는다.
+- **버튼 취소**: 불 켜진 버튼을 다시 누르면 취소된다.
+- **하차벨 분리**: 정류장 버튼과 상관없이 바로 다음 정류장에 선다. 다시 누르면 취소.
+- **▲▼ 호출 버튼**: 엘리베이터처럼 정류장마다 방향 버튼. 지금은 ▲(순환 방향)만 동작하고 ▼ 는 양방향 확장용 자리다.
+- **대기 장소**: 할 일이 없으면 정해 둔 곳으로 가서 기다린다 (차선을 막지 않게).
+- **도착 예상 시간**: 실제로 달린 거리(속도 적분)로 계산해 화면에 보여 준다.
+
+### 버튼 창
+
+| 구역 | 버튼 | 동작 |
+|---|---|---|
+| 위쪽 | 상태 / 속도 / 문 | 주행 중·정차·대기·비상정지, 지금 구간(지나친 정류장 → 다음 정차), 도착 예상 시간 |
+| 정류장 호출 | 정류장마다 ▲ ▼ | ▲ = 호출 (불 켜짐, 도착 예상 시간 표시), 다시 누르면 취소. ▼ = 아직 동작 안 함 |
+| 내릴 정류장 | 1 ~ 6 | 차 안 도착지 버튼. 다시 누르면 취소 |
+| 차 안 | 하차벨 | 다음 정류장에 무조건 정차 (불 켜짐), 다시 누르면 취소. 정차 중이면 문을 더 열어 둠 |
+| 차 안 | 문 열림 | 정차 중: 연장, 누르고 있는 동안 계속 열림(출발 안 함). 문 닫고 대기 중: 다시 엶. 주행 중: 안 열림 |
+| 차 안 | 문 닫힘 | 정차 중이면 최소 정차 시간(`MIN_DWELL_SEC`) 뒤 바로 닫고 출발 |
+| 아래쪽 | 비상정지 (스페이스바) | 즉시 정지 |
+| 아래쪽 | 비상정지 해제 | 차가 완전히 서고 문이 닫혀 있을 때만. 하던 일을 이어서 함 |
+| 아래쪽 | 재시도 | 경로 설정이나 자율주행 전환에 실패해 멈췄을 때 |
+| 맨 아래 | 기록 | 최근 안내 8줄 |
+
+### 터미널 입력
+
+| 입력 | 동작 | 입력 | 동작 |
+|---|---|---|---|
+| `1`~`6` | 정류장 호출 (▲) | `c 1`~`c 6` | 호출 취소 |
+| `d 1`~`d 6` | 차 안 도착지 | `cd 1`~`cd 6` | 도착지 취소 |
+| `b` | 하차벨 (다시 `b` = 취소) | `hold` / `release` | 문 열림 누르기 / 떼기 |
+| `open` / `close` | 문 열림 / 닫힘 | `e` / `resume` | 비상정지 / 해제 |
+| `status` | 현황 | `retry` | 재시도 |
+
+### 버튼 취소하면
+
+| 상황 | 동작 |
+|---|---|
+| 취소한 정류장이 가는 길 중간 | 그냥 지나간다 |
+| 취소한 정류장이 지금 목표이고 아직 멂 (`COMMIT_DIST_M` = 25 m 이상) | 다음 할 일까지 목표를 늘린다. 할 일이 없으면 대기 장소로 |
+| 목표가 이미 가까움 (감속 중) | 서서 엘리베이터처럼 문을 한 번 열었다 닫고 다음으로 간다 |
+| 지금 문 열고 서 있는 정류장 | 이미 처리된 버튼이라 취소할 게 없다 |
+| 도착지를 전부 취소 | 탄 사람이 있다고 보고 문 닫고 도착지 입력을 기다린다 |
+| 비상정지 중에 누른 버튼 | 기억해 뒀다가 해제한 뒤 처리 |
+
+정류장 호출 취소는 다른 사람이 누른 호출도 지울 수 있다. 막으려면 `ALLOW_STATION_CANCEL = False`.
+
+### 비상정지
+
+- 누르면 `change_to_stop` 을 최대 3번 보내고, 진행 중이던 출발 작업(경로 설정, 자율주행 전환)을 끊는다.
+- 비상정지 중에도 버튼은 받아 둔다. 차가 서 있으면 문 열림으로 문을 열 수 있다 (대피용).
+- 해제 조건: 차가 완전히 섬 + 문 닫힘 (정차 중에 눌렀던 경우는 문이 열린 채로 정차 상태로 돌아감).
+- 해제하면 눌렀을 때 하던 일(주행, 정차, 대기)을 이어서 한다.
+
+### 할 일이 없을 때 (`IDLE_MODE`)
+
+| 값 | 동작 |
+|---|---|
+| `"home"` (기본) | `IDLE_TO_PARK_SEC`(30초) 동안 호출이 없으면 대기 정류장 `IDLE_HOME`(6 개성재)으로 가서 기다린다 |
+| `"park"` | 길 밖 대기 칸 `IDLE_PARK` 로 가서 기다린다. 좌표를 넣어야 쓸 수 있다 |
+| `"stay"` | 그 자리에서 기다린다 (loop7 과 같음) |
+
+- 개성재를 기본으로 둔 까닭: 다음 정류장이 정문이라 아침 수요에 가장 빨리 간다. 노선도 개성재 뒤 N14 주차장 길로 돌아 나온다.
+- 대기 칸을 쓰려면 Autoware 지도에 그 자리 레인렛이 있어야 한다. 지금 지도에는 N14 주차장 통로(r1318, r1188)가 빠져 있다.
+- 도착지 미입력 대기도 `AWAIT_DEST_MAX_SEC`(90초)가 지나면 대기 장소로 간다.
+
+### 주요 설정값 (loop7 에서 더해진 것)
+
+| 이름 | 값 | 설명 |
+|---|---|---|
+| `IDLE_MODE` | `"home"` | 할 일이 없을 때 (`"park"` / `"home"` / `"stay"`) |
+| `IDLE_HOME` | `"6"` | home 모드 대기 정류장 |
+| `IDLE_PARK` | `None` | 대기 칸 `{"name", "after", "goal": (x, y, qz, qw)}` |
+| `IDLE_TO_PARK_SEC` | `30.0` | 호출이 없으면 이만큼 뒤 대기 장소로 |
+| `AWAIT_DEST_MAX_SEC` | `90.0` | 도착지 미입력 대기 최대 시간 |
+| `MIN_DWELL_SEC` | `2.0` | 문 닫힘 버튼을 눌러도 최소 이만큼 열어 둠 |
+| `ALLOW_STATION_CANCEL` | `True` | 정류장 호출 취소 허용 |
+| `COMMIT_DIST_M` | `25.0` | 목표가 이보다 가까우면 취소돼도 목표를 바꾸지 않음 |
+| `EST_SPEED` | `4.2` m/s | 도착 예상 시간용 평균 속도. 제한속도를 올린 지도에서는 키운다 |
+
+### v4 실행 방법 (도커)
+
+Autoware 는 도커 이미지 `ghcr.io/autowarefoundation/autoware:universe-humble-1.9.0` 로 돌린다. 지도는 `~/autoware_data/maps/OpenDriveMap_v33d_loop`(컨테이너 `/home/aw/autoware_data/maps/...`).
+
+**1. Autoware 실행 (터미널 A)**
+
+```bash
+cd ~/autoware/docker/examples/demos/planning-simulator
+docker compose -f docker-compose.yaml -f ~/campus_mobility_sim/docker/planning-simulator.pin.yaml \
+  run --rm --name ps_loop planning-simulator bash -c \
+  'ros2 launch autoware_launch planning_simulator.launch.xml map_path:=/home/aw/autoware_data/maps/OpenDriveMap_v33d_loop vehicle_model:=sample_vehicle sensor_model:=sample_sensor_kit'
+```
+
+**2. 셔틀 실행 (터미널 B, RViz 가 뜬 뒤)**
+
+```bash
+bash ~/speedwagon_cbnu/찬일2/v4/run_loop8.sh            # 버튼 창
+bash ~/speedwagon_cbnu/찬일2/v4/run_loop8.sh --no-gui   # 터미널 입력만
+```
+
+스크립트가 하는 일: 정문에 초기 위치 놓기 → 버튼 창 라이브러리(python3-tk, fonts-nanum) 설치 → loop8 을 컨테이너 `/tmp` 로 복사 → 실행.
+컨테이너가 `--rm` 이라 끄면 넣은 파일과 설치한 라이브러리가 사라지므로, 켤 때마다 이 스크립트를 다시 돌린다.
+초기 위치를 RViz 에서 직접 잡았으면 `NO_INIT=1 bash run_loop8.sh`.
+
+**빠르게 시험하기 (제한속도 40 km/h 지도)**
+
+팀 지도는 모든 차선 제한속도가 20 km/h 라 한 바퀴가 오래 걸린다. 시험용 복사본을 만들어 쓴다 (원본은 그대로).
+
+```bash
+mkdir -p ~/autoware_data/maps/OpenDriveMap_v33d_fast
+cp ~/autoware_data/maps/OpenDriveMap_v33d_loop/* ~/autoware_data/maps/OpenDriveMap_v33d_fast/
+sed -i 's/k="speed_limit" v="20"/k="speed_limit" v="40"/' ~/autoware_data/maps/OpenDriveMap_v33d_fast/lanelet2_map.osm
+```
+
+1번의 `map_path` 를 `.../OpenDriveMap_v33d_fast` 로 바꾸고, loop8 의 `EST_SPEED` 를 `8.0` 쯤으로 올린다. 시연 영상은 원래 지도로 찍는다.
+
+**CARLA 연동**
+
+loop8 은 Autoware AD API 만 쓰므로 CARLA 브리지로 띄운 컨테이너(`i1_aw`)에서도 그대로 돈다. `규민/handoff3/integration/docs/howto_campus.md` 순서로 띄운 뒤 `CT=i1_aw bash run_loop8.sh`.
+
+### 시연 예시
+
+```
+3        # 후문 호출 (▲) → 정문 출발, 양성재 지나 후문 정차
+d 5      # 탄 사람이 도서관북문 누름
+b        # 하차벨 → 다음 정류장(도서관남문)에 먼저 정차
+c 3      # (호출 취소 예시) 아직 멀면 목표를 다음 할 일로 늘림
+e        # 비상정지 → resume 으로 해제, 하던 주행 이어 감
+```
 
 ---
 
@@ -218,12 +361,18 @@ v2는 목표를 `/planning/mission_planning/goal` 토픽으로 보내고, 위치
 | 서비스를 찾을 수 없음 | 셔틀 노드 터미널에서 `source ~/autoware/install/setup.bash`를 했는지, 시뮬레이터가 완전히 뜬 뒤인지 확인한다. |
 | 경로가 설정되지 않음 | 초기 위치가 차선 위인지, 방향이 차선 방향과 맞는지 확인한다. 경로 상태는 `ros2 topic echo /api/routing/state`로 본다. |
 | 맵이 안 뜸 | `map_path`에 `~`를 썼는지 확인한다. |
+| (v4) 버튼 창이 안 뜸 | 컨테이너에 `python3-tk` 가 있는지, 호스트에서 `xhost +local:` 을 했는지 본다. 안 되면 `--no-gui`. |
+| (v4) 버튼 창 한글이 네모 | 컨테이너에 `fonts-nanum` 을 설치한다 (`run_loop8.sh` 가 함께 설치). |
+| (v4) `docker cp` 에서 `no such directory` | `docker ps` 에 `ps_loop` 가 있는지 본다. 없으면 Autoware(터미널 A)부터 다시 띄운다. |
+| (v4) `ros2: command not found` | 호스트에는 Autoware 가 없다. 명령은 `docker exec ... ps_loop` 로 컨테이너 안에서 돌린다. |
 
 ## 향후 계획
 
-- 최종 결과에서 팀 기준인 정류장 6개로 맞추기
-- CARLA 시뮬레이터에 적용
-- 실제 주행 시간 반영, 호출 웹/GUI 화면
+- ▼ 버튼에 양방향 운행 연결 (엘리베이터 SCAN 방식: 진행 방향 요청을 다 처리하면 회차)
+- 대기 칸 레인렛 추가 후 `IDLE_MODE = "park"`
+- 장애물 앞 정지 / 정차 차량 조건부 우회
+- 순환 / 호출 / 하이브리드 운행 비교 실험 (평균 대기 시간, 탑승 시간, 주행 거리)
+- CARLA 위에서 loop8 시연 영상
 
 ## 변경 이력
 
@@ -231,3 +380,4 @@ v2는 목표를 `/planning/mission_planning/goal` 토픽으로 보내고, 위치
 - v2: 정류장 정차 10초, 정차 버튼(b / hold / release), 자율주행 전환 재시도와 `retry`
 - v3 loop6: 팀 맵(v3.3d 순환 노선)으로 전환, 순환 운행 + 정류장 호출 버튼 + 차 안 도착지 버튼, 주행 중 목표 앞당기기, RViz 마커 (중간발표 시연)
 - v3 loop7: 도착지 미입력 시 한 바퀴 대신 문 닫고 제자리 대기 (`NO_DEST_POLICY`)
+- v4 loop8: 정류장 6개(개성재), 버튼 GUI, 비상정지, 버튼 취소(취소돼도 이미 서면 문 한 번 열었다 닫음), 하차벨 분리(취소 가능), ▲▼ 호출 버튼, 대기 장소(`IDLE_MODE`), 실제 달린 거리로 도착 예상 시간, 도커 실행 스크립트
