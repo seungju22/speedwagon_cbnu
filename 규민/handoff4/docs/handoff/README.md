@@ -6,6 +6,16 @@
 아래 경로는 이 폴더(규민/handoff4/) 기준. integration/logs/ 로 시작하는 것은 올리지 않은 로컬 기록 자리(integration/docs/sNN_report.md 보고서와 docs/problem_log.md 도 올리지 않음)
 기준표 원본(docs/map_done_criteria.md)은 올리지 않음. 결과 요약은 이 README.
 
+## 설치
+- 저장소의 규민/handoff2, handoff3, handoff4 를 이 순서로 같은 자리에 복사함. 뒤의 것이 앞의 것을 덮음. 스크립트와 compose 오버레이가 ~/campus_mobility_sim 을 기준으로 씀
+
+    cp -r 규민/handoff2/. ~/campus_mobility_sim/
+    cp -r 규민/handoff3/. ~/campus_mobility_sim/
+    cp -r 규민/handoff4/. ~/campus_mobility_sim/
+
+- CARLA 0.9.15 자리, .venv-carla(carla==0.9.15, numpy, shapely, matplotlib), Autoware 이미지는 규민/handoff2/docs/handoff_2/handoff_2_README.md 를 따름
+- handoff4 에는 동결 판 순환에 쓰는 도구 중 handoff3 뒤에 생긴 것(구간 목표·도착 감시, 결과 요약, 객체 기록)과 컨테이너용 Lanelet2 사본 integration/maps/s96c_v33zb/OpenDriveMap/ 도 들어 있음
+
 ## 판
 - 도로망(xodr) v3.26, Lanelet2 v3.3zb, 정류장 v4, 30쌍 v4.1
 - 레이어 v4.17 + 건물 v5.0(회색 상자). 외벽 붙인 v5.1 은 둘러보기·발표 그림 전용
