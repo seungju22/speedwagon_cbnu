@@ -1,0 +1,7 @@
+# 세션90e (s90d_seg_L.txt 사본, 이름만).# 세션90d L 주행(s90c_seg_L.txt 사본, 이름만). 출발 SPAWN_OVR=381.359,-888.625,0.30,0.0,0.0,-144.18
+s90e_L1_main_gate_inner_nw_to_yangseong_se 213.943 550.964 -0.543554 0.839374 - - - - - 190
+s90e_L2_yangseong_se_to_back_gate_inner_se 890.607 341.257 -0.305776 0.952103 634.741,495.715,0.453617,0.891197 - - - - 368
+s90e_L3_back_gate_inner_se_to_lib_south_nw 572.856 566.148 0.972186 0.23421 - - - - - 250
+s90e_L4_lib_south_nw_to_lib_north 654.066 681.836 -0.304989 0.952356 - - - - - 250
+s90e_L5_lib_north_to_middle_gate_s 586.007 913.054 0.430549 0.902567 - - - - - 210
+s90e_L6_middle_gate_s_to_main_gate_inner_nw 381.359 888.625 0.951546 0.307506 - - - - - 228

@@ -1,0 +1,129 @@
+{
+ "src": "map/maps/v33za/lanelet2_map.osm",
+ "src_sha256": "4738d4307dc5a41ce444085e96e83d87ba6f5cdd106c9d9de23629db72d77f9a",
+ "out": "map/maps/v33zb/lanelet2_map.osm",
+ "out_sha256": "4f35823fa736d283c052515fea8f0e74929c1d4d971159077f2a9d1e3fb11d20",
+ "out_bytes": 16407069,
+ "on_xodr": "map/maps/v325/cbnu_campus_v325.xodr",
+ "on_xodr_sha256": "2c47e79c5a9b91979893507557abb6fafc3dddbec4d33c7d890182a6b6b03748",
+ "spec": "map/data/s96c_v33zb_spec.json",
+ "spec_sha256": "8015092b43c80556edfab22b21137c4f7dd76da8b3f90df5b4cdedb70fcd9347",
+ "changes": [
+  {
+   "name": "p21_right_into_1410m2",
+   "from": "26186",
+   "cut_from": 3.0,
+   "to": "75627",
+   "cut_to": 4.0,
+   "to_neighbors": [
+    "75629"
+   ],
+   "tags_from": "39216",
+   "R": 4.5,
+   "W_OUT": 1.2,
+   "ramp_in": 2.0,
+   "ramp_out": 1.5,
+   "why": "목표가 1410 -2 시작 6.5m 라 39216(-> 1410 -1) 뒤 차로 바꿈 길이 없음. R 4.5 = 필요 조향 0.683(s96b 52803 과 같은 값). 바깥 넓힘 1.2m = 원호에서 차체 앞 바깥 모서리(반경 약 7.2m) 덮음(p21_try). 안쪽 0.6m 좁힘 = 안쪽 경계가 1334 오른쪽 인도 끝(364, 885.5)을 0.41m 덮어 피함(안쪽 뒷바퀴 반경 3.66 > 안쪽 경계 3.225. 0.5 에서 0.01m2 남아 0.6)",
+   "N_IN": 0.6,
+   "neighbor_split": [
+    [
+     "75629",
+     "86205"
+    ]
+   ],
+   "from_front": "26186",
+   "from_back": "86194",
+   "to_front": "75627",
+   "to_back": "86201",
+   "L1": 1.05,
+   "L2": 4.8,
+   "arc_len": 7.95,
+   "turn_deg": -101.2,
+   "end_err": 0.0,
+   "end_gap_m": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "new_lanelet": "86394",
+   "length": 13.8,
+   "rmin": 4.5,
+   "steer_need": 0.683,
+   "poly_valid": true,
+   "center_inside": true,
+   "area_m2": 59.5,
+   "P0": [
+    359.902,
+    883.814
+   ],
+   "P1": [
+    370.954,
+    883.74
+   ]
+  },
+  {
+   "name": "u52803_exit",
+   "kind": "extend",
+   "lanelet": "52803",
+   "to": "53732",
+   "cut_to": 6.0,
+   "to_neighbors": [
+    "36955"
+   ],
+   "ramp_out": 1.5,
+   "why": "쌍 9·10 이 나오는 끝 (704~707, 653~655)에서 바깥으로 0.87~1.08m 밀린 채 섬(까닭 줄 0). 차체 반폭 0.994 + 1.0 > 1.675 라 차체가 레인렛 밖(path_optimizer 주행 면 밖 정지 꼴). 짧은 토막 = 53732 앞 6m. 차체 쓸기(body_vs_ll.py, v3.3za): 레인렛 밖 52803 s 6.7~23.5 오른쪽(왼 원호 바깥) 최대 1.05m, s 25~28.7 왼쪽(오른 원호 Rs 12 바깥) 0.14m -> 오른쪽 s 4 부터 1.2m, 왼쪽 s 22 부터 0.6m. 넓힌 경계는 xodr driving 면 안 0.02m 로 자름(0.1 이면 바깥 꼭지 (713.1, 649.6)에서 차체 0.09m 밖)(처음 판 인도 7.25m2 위에 걸침)",
+   "widen": [
+    {
+     "side": "right",
+     "W": 1.2,
+     "from": 4.0,
+     "ramp_in": 3.0
+    },
+    {
+     "side": "left",
+     "W": 0.6,
+     "from": 22.0,
+     "ramp_in": 2.0
+    }
+   ],
+   "clip_driving": 0.02,
+   "neighbor_split": [
+    [
+     "36955",
+     "86405"
+    ]
+   ],
+   "clip_steps": 529,
+   "end_gap_m": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "to_front": "53732",
+   "to_back": "86401",
+   "length_old": 31.36,
+   "length": 37.36,
+   "poly_valid": true,
+   "center_inside": true,
+   "old_left": "86098",
+   "old_right": "86099",
+   "new_left": "86577",
+   "new_right": "86749",
+   "new_centerline": "86923"
+  }
+ ],
+ "dropped_ways": [
+  "75427",
+  "75529",
+  "86098",
+  "86099",
+  "75535",
+  "75532",
+  "75624",
+  "75618"
+ ],
+ "script": "map/scripts/s96c_make_v33zb.py",
+ "session": "s96c"
+}

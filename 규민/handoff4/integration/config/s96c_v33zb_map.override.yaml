@@ -1,0 +1,9 @@
+# 11/23 세션96c: Lanelet2 v3.3zb(map/maps/v33zb 사본) 마운트. 런치 MAP_PATH=/home/aw/s96c_maps3zb/OpenDriveMap. CARLA 월드는 도로망 v3.25. s96b_v33za_map.override.yaml 사본(경로만)
+# 11/22 세션96b: Lanelet2 v3.3za(map/maps/v33za 사본) 마운트. 런치 MAP_PATH=/home/aw/s96b_maps3za/OpenDriveMap. CARLA 월드는 도로망 v3.24. s91c_v33z_map.override.yaml 사본(경로만)
+# 11/20 세션91c: Lanelet2 v3.3z(map/maps/v33z 사본) 마운트. 런치 MAP_PATH=/home/aw/s91c_maps3z/OpenDriveMap. CARLA 월드는 도로망 v3.23
+# s90f_v33v_map.override.yaml 사본(경로만)
+# s91b_v33x_map.override.yaml 사본(경로만)
+services:
+  planning-simulator:
+    volumes:
+      - ${HOME}/campus_mobility_sim/integration/maps/s96c_v33zb/OpenDriveMap:/home/aw/s96c_maps3zb/OpenDriveMap:ro

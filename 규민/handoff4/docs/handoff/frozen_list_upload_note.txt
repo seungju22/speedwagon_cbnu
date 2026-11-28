@@ -1,0 +1,1 @@
+올린 사본(GitHub 규민/handoff4/)은 map/data/layers_v417/layers_v417_ground.json 의 src_v416 칸만 다름(로컬 절대 경로 -> 상대 경로 map/data/layers_v416/layers_v416.json, 사본 sha256 317ea3fff8caa3dc, 2,522,057 B). 동결 원본은 바이트 그대로(375856739a0a66c1, 2,522,090 B).

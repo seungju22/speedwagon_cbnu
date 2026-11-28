@@ -1,0 +1,312 @@
+# 순환 노선 v3.3k 1판 스프린터 판(2026-11-14 세션90a). v3.3j 판 사본 + 후문 회차를 서쪽 주차장 고리로. 만든 것 map/scripts/s90a_write_route.py
+id: circulation_v33k_sprinter
+platforms_file: map/data/shuttle_platforms_v33k_r1_sprinter.yaml
+platforms_sha256_16: 63af8e0efb2000fd
+lanelet2: map/maps/v33k/lanelet2_map.osm
+lanelet2_sha256_16: 83477b30a25d470b
+xodr_sha256_16: ea6fbc9eed0dd7d4
+note: '순환 노선 후보(맵 몫, 운행 논리는 판단 쪽). 요청이 없으면 via 를 경유점으로 넣고 지나가고, 요청이 있으면 goal 로 섬. 한 바퀴 끝 = 처음 정류장. 북문 다음 도서관 길이 꺾이는 모서리(개신문화관 정면)에서 유턴 레인렛으로 돌아 나옴(11/03 오후: 좌회전하는 척하다 차 없으면 유턴). 사범대 앞은 순환 밖. 개성재 뒤는 N14
+  주차장 길로 돌아 나옴. 후문 안쪽 다음 후문 앞 섬을 한 바퀴 돌아 나옴(11/04: 공간 있음, 스프린터 반경. 맞은편 차가 안 올 때 돌림 = 판단 쪽 몫) 11/09: 구간 2 는 구불길(way 442709221) 대신 way 481950067 을 따라 T자 삼거리에서 우회전(경유점 via_points). 11/13(s85): 정문 -> 도서관 북문
+  길 왕복 4차로. 정문 안쪽·도서관 북문 정류장은 바깥 차로 길가로 3.35m 옮김. 우회전으로 들어오면 안쪽 차로 -> 바깥 차로로 바꿈, ''가'' 유턴은 안쪽 차로에서. 11/13(s86): ''가'' 유턴을 바깥 차로 -> 반대편 안쪽 차로로(r1415 s=132, 반경 4.0m). 후문 섬 유턴은 섬 둘레 전체(34923 처음 -> 34884 끝,
+  바깥 인도 평평하게 한 면 위). 4차로는 모서리 앞에서 끝남. 11/13(s88): 후문 섬 유턴 뺌(사용자 현장 확인: 현실에서 그 유턴 못 함). 후문 안쪽 다음 r1366 으로 내려가 주차장 길(새 road 3020, OSM way 471667646·645·643·642·639)로 들어가 블록을 돌아 r1384(도서관 쪽)로 나옴. 주차장·정류장은
+  차단기(G5 쪽 way 392632034) 안쪽. 11/14(s90a): 후문 블록 회차(3020) 뺌(CARLA 에서 교차로 3 안쪽 모서리 인도 턱, s88b). 후문 안쪽 정류장을 고리 입구 앞으로 85.4m 옮기고 서쪽 주차장 고리(새 road 3022, OSM way 471667637·638·639)로 돌아 r1384(도서관 쪽)로 나옴. 3020
+  은 길로 남김(노선 밖).'
+stops:
+- platform: main_gate_inner_nw
+  name: 정문 안쪽
+  action: stop_if_requested
+  via:
+    x: 380.126
+    y: 889.515
+    yaw_deg: 144.18
+  goal:
+    x: 381.359
+    y: 888.625
+    z: 0.0
+    yaw_deg: 144.18
+    qz: 0.951546
+    qw: 0.307506
+- platform: yangseong_se
+  name: 양성재(이쪽)
+  action: stop_if_requested
+  via:
+    x: 214.567
+    y: 549.574
+    yaw_deg: -65.74
+  goal:
+    x: 213.943
+    y: 550.964
+    z: 0.0
+    yaw_deg: -65.85
+    qz: -0.543554
+    qw: 0.839374
+- platform: back_gate_inner_se
+  name: 후문 안쪽
+  action: stop_if_requested
+  via:
+    x: 891.843
+    y: 340.372
+    yaw_deg: -35.61
+  goal:
+    x: 890.607
+    y: 341.257
+    z: 0.0
+    yaw_deg: -35.61
+    qz: -0.305776
+    qw: 0.952103
+- platform: lib_south_nw
+  name: 도서관 남문(건너편)
+  action: stop_if_requested
+  via:
+    x: 571.503
+    y: 566.84
+    yaw_deg: 152.91
+  goal:
+    x: 572.856
+    y: 566.148
+    z: 0.0
+    yaw_deg: 152.91
+    qz: 0.972186
+    qw: 0.23421
+- platform: lib_north
+  name: 도서관 북문
+  action: stop_if_requested
+  via:
+    x: 655.303
+    y: 680.953
+    yaw_deg: -35.52
+  goal:
+    x: 654.066
+    y: 681.836
+    z: 0.0
+    yaw_deg: -35.52
+    qz: -0.304989
+    qw: 0.952356
+- platform: middle_gate_s
+  name: 개성재
+  action: stop_if_requested
+  via:
+    x: 586.964
+    y: 914.236
+    yaw_deg: 51.0
+  goal:
+    x: 586.007
+    y: 913.054
+    z: 0.0
+    yaw_deg: 51.0
+    qz: 0.430549
+    qw: 0.902567
+length_m: 3430.5
+segments:
+- frm: main_gate_inner_nw
+  to: yangseong_se
+  roads:
+  - 1272
+  - 1479
+  - 1202
+  - 1465
+  - 1157
+  - 1738
+  - 1156
+  - 1765
+  - 1155
+  - 1772
+  - 1154
+  - 1865
+  - 1153
+  length_m: 395.5
+  l2_length_s86: 482.7
+- frm: yangseong_se
+  to: back_gate_inner_se
+  roads:
+  - 1153
+  - 1812
+  - 1378
+  - 1881
+  - 1363
+  - 1910
+  - 1230
+  - 1496
+  - 1160
+  - 1531
+  - 1159
+  - 2024
+  - 1298
+  - 1436
+  - 1396
+  - 1553
+  - 1397
+  - 1557
+  - 1398
+  - 1836
+  - 1399
+  - 1250
+  - 1828
+  - 1249
+  - 1619
+  - 1254
+  - 1609
+  - 1253
+  - 1822
+  - 1252
+  - 1860
+  - 1251
+  length_m: 1075.5
+  turn_lanelets:
+  - 52809
+  via_points:
+  - x: 634.741
+    y: 495.715
+    yaw_deg: 53.95
+    qz: 0.453617
+    qw: 0.891197
+    road: 1399
+    why: T자 삼거리로 가게 하는 경유점(없으면 Autoware 가 짧은 구불길 442709221 로 감)
+  avoid_ways:
+  - '442709221'
+  l2_length_s86: 1104.8
+  l2_length_s90a: 1015.5
+- frm: back_gate_inner_se
+  to: lib_south_nw
+  roads:
+  - 1251
+  - 3022
+  - 1384
+  - 1853
+  - 1387
+  - 1815
+  - 1388
+  - 1608
+  - 1389
+  - 1617
+  - 1385
+  - 1823
+  - 1386
+  - 1451
+  - 1405
+  length_m: 544.9
+  l2_length_s86: 732.6
+  block_loop: back_gate_west_loop
+  lanelets_s90a:
+  - 16330
+  - 62883
+  - 62806
+  - 63408
+  - 63403
+  - 63105
+  - 62819
+  - 62820
+  - 47871
+  - 34729
+  - 46991
+  - 34810
+  - 42283
+  - 34851
+  - 42457
+  - 34565
+  - 47157
+  - 34672
+  - 38506
+  - 36041
+  l2_length_s90a: 662.3
+- frm: lib_south_nw
+  to: lib_north
+  roads:
+  - 1405
+  - 1599
+  - 1406
+  - 1459
+  - 1407
+  - 1732
+  - 1335
+  - 1716
+  - 1333
+  - 1724
+  - 1413
+  - 1663
+  - 1414
+  - 1678
+  - 1415
+  length_m: 486.1
+  l2_length_s86: 661.4
+- frm: lib_north
+  to: middle_gate_s
+  via_uturn: library_corner
+  roads:
+  - 1415
+  - 1409
+  - 1676
+  - 1276
+  - 1661
+  - 1275
+  - 1722
+  - 1274
+  - 1627
+  - 1314
+  - 1655
+  - 1315
+  - 1644
+  - 1316
+  length_m: 484.0
+  lanelets_s86:
+  - 37801
+  - 52803
+  - 53732
+  - 54337
+  - 53588
+  - 54303
+  - 53547
+  - 54405
+  - 53528
+  - 42600
+  - 23611
+  - 43374
+  - 23676
+  - 42970
+  - 23825
+  l2_length_s86: 540.9
+- frm: middle_gate_s
+  to: main_gate_inner_nw
+  roads:
+  - 1316
+  - 1636
+  - 1318
+  - 1646
+  - 1186
+  - 1649
+  - 1185
+  - 1624
+  - 1273
+  - 1705
+  - 1272
+  length_m: 444.6
+  l2_length_s86: 596.1
+uturn:
+- lanelet: 52803
+  where: 도서관 길 모서리 앞 21m(r1415 s=132), 바깥 차로 -> 반대편 안쪽 차로, 반경 4.0m(s86)
+cover_route:
+  note: 양방향·고리 안 큰 도로를 모두 한 번 지나는 판(경유점 via_r<road>)
+  length_m: 5389.4
+  order:
+  - main_gate_inner_nw
+  - yangseong_se
+  - via_r1300
+  - via_r1164
+  - via_r1306
+  - via_r1357
+  - via_r1382
+  - via_r1219
+  - back_gate_inner_se
+  - lib_south_nw
+  - lib_north
+  - middle_gate_s
+  missed_big_ways:
+  - '442065829'
+vehicle: vehicle.mercedes.sprinter
+turn:
+- lanelet: 52809
+  where: 중앙도서관 남동쪽 T자 삼거리 우회전(r1399 35355 -> 52809 -> r1250 16053, 반경 7.7m)
+block_loop:
+- name: back_gate_west_loop
+  road: 3022
+  where: 후문 안쪽(고리 입구 앞) -> 3022(637 -> 638 -> 639) -> r1384. 모서리 원호 12.0·11.6m, 꺾이는 곳 차로 +1.0m, C 바깥 모서리 채움(s90a)
