@@ -1,6 +1,6 @@
 # 표 13. LiDAR 30만 대 54.5만 점/s 성능 (10/25)
 
-2026-10-25. 같은 부팅·같은 CARLA(레이어 v2 978), p_middle_north 나 장면, Autoware 1.9.0 clustering(시설+건물 점 지움), 정답 측위, 0.05s 틱.
+2026-10-25. 같은 부팅·같은 CARLA(레이어 v2 978), p_middle_north나 장면, Autoware 1.9.0 clustering(시설+건물 점 지움), 정답 측위, 0.05s 틱.
 
 | 항목 | 30만 | 54.5만 |
 |---|---|---|
@@ -18,6 +18,6 @@
 | 클러스터 처리 중앙(오프라인, 비교만) | 0.069ms(fb_m5) | 0.093ms(fb_m5) |
 
 - 판정: 실시간 0.99배 이상, 감시 중단 없음, 최소 가용 1GiB 이상 -> 54.5만을 clustering 기본으로 함
-- 메모리 조건은 절대값 2GiB 대신 1GiB(감시 중단 기준)와 같은 CARLA 30만 대비 차이로 봄. 64채널 기준선 자체가 1.9~2.4GiB 라서
-- 늘어난 CPU 는 거의 다 브리지(점을 ROS 메시지로 바꾸는 쪽)
+- 메모리 조건은 절대값 2GiB 대신 1GiB(감시 중단 기준)와 같은 CARLA 30만 대비 차이로 봄. 64채널 기준선 자체가 1.9~2.4GiB라서
+- 늘어난 CPU는 거의 다 브리지(점을 ROS 메시지로 바꾸는 쪽)
 - 근거: integration/docs/s69_report.md 3단계, integration/logs/s69/step3/sum_*.json·perf_extra_p.json

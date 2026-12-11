@@ -4,8 +4,8 @@
 
 ## 1. 설명
 
-충북대학교 캠퍼스 도로를 CARLA 0.9.15 에서 달릴 수 있는 OpenDRIVE 맵(`.xodr`)으로 만들고,
-셔틀 정류장 노선을 BasicAgent 로 주행 검증.
+충북대학교 캠퍼스 도로를 CARLA 0.9.15에서 달릴 수 있는 OpenDRIVE 맵(`.xodr`)으로 만들고,
+셔틀 정류장 노선을 BasicAgent로 주행 검증.
 
 - 맵 파일: `maps/cbnu_internal_only_localtm_tags73_smooth.xodr` (frozen_v1)
 - sha256 앞 16자: `bf835cdfad0cea65`
@@ -15,14 +15,14 @@
 ## 2. 맵 구현 방법
 
 1. OpenStreetMap 캠퍼스 영역 다운로드 (`scripts/download_osm.sh`)
-2. 태그 보정 73건: 변환기가 버리는 `highway=service` 등을 `unclassified` 로 (`scripts/fix_tags.py`)
-3. 캠퍼스 경계 폴리곤 안·경계 way 만 남김 (`scripts/classify_internal.py`)
+2. 태그 보정 73건: 변환기가 버리는 `highway=service` 등을 `unclassified`로 (`scripts/fix_tags.py`)
+3. 캠퍼스 경계 폴리곤 안·경계 way만 남김 (`scripts/classify_internal.py`)
 4. 급커브 평활화(필렛) (`scripts/smooth_osm_curves.py`)
 5. CARLA Osm2Odr(내장 SUMO netconvert)로 변환 (`scripts/osm_to_xodr.py`)
    - 투영 `+proj=tmerc +lat_0=36.627298 +lon_0=127.456394 +ellps=WGS84`, 차선 폭 3.35m, 신호등 생성 끔
 6. CARLA 로드 시 `wall_height=0` (반쪽 도로 구조에서 벽이 중앙선 위에 서는 문제. 같은 파일 대조 충돌 2,139건 -> 0건)
 
-인계 문서: `docs/handoff_1_README.md` (CARLA 에서 v2 동결본 띄우기)
+인계 문서: `docs/handoff_1_README.md` (CARLA에서 v2 동결본 띄우기)
 
 ## 3. 현재 검증 상태 (정류장별)
 
@@ -36,22 +36,22 @@
 - 4노선 충돌 0, 평균 속도 18.2km/h, 최고 속도 23.1~24.0km/h
 - 정차 판정 거리 0.93m / 0.92m / 0.90m / 0.96m (판정 순간 정차점까지 거리, 정지 오차 아님)
 - 실제 정지 위치 오차 0.33~1.06m (3회 중 2회만 1.0m 이내)
-- 후문: 미검증. 지금 맵에서 갈 수 있는 가장 가까운 곳이 217m 떨어져 있다(후문 way 미변환)
+- 후문: 미검증. 지금 맵에서 갈 수 있는 가장 가까운 곳이 217m 떨어져 있음(후문 way 미변환)
 
 연결성(재변환 전): 정문에서 도달 가능한 road 826/878 = 94.1%(차선 기준), 정문까지 왕복 가능 4/878 = 0.5%
 
 ## 4. 필요 개선
 
 - 고도 미반영: 맵 전체 z=0. 실제 오르막(양성재 방향 등) 없음. 주행 결과는 평지 가정
-- 교통 규제 미반영: 변환 입력 OSM 에 회전 제한 relation 0개. 신호등 없음(캠퍼스 실제도 비신호)
+- 교통 규제 미반영: 변환 입력 OSM에 회전 제한 relation 0개. 신호등 없음(캠퍼스 실제도 비신호)
 - 후문 노선 미검증: 재변환(후문 연결 way 추가) 후 확인 예정
 - 모든 도로가 방향당 1차로(정문 진입로 실제는 4차로)
 - 막다른 길 14곳에 회차 연결로가 생성되지 않음(변환기 동작)
-- 고원식 횡단보도·볼라드·게이트 등 현장 구조물은 OSM 에 거의 없어 맵에 없음
+- 고원식 횡단보도·볼라드·게이트 등 현장 구조물은 OSM에 거의 없어 맵에 없음
 
 ## 5. 환경
 
-환경: Ubuntu 22.04, CARLA 0.9.15 패키지, 파이썬 venv 에 `carla==0.9.15`
+환경: Ubuntu 22.04, CARLA 0.9.15 패키지, 파이썬 venv에 `carla==0.9.15`
 
 순서
 1. `scripts/download_osm.sh` -> `data/raw/cbnu_campus.osm`
@@ -64,9 +64,9 @@
 
 ## 데이터 출처
 
-지도 데이터는 OpenStreetMap에서 가져왔다.
+지도 데이터는 OpenStreetMap에서 가져왔음.
 ODbL 1.0을 따르고, 여기 있는 xodr도 같은
-라이선스가 적용된다. 일부 그림의 지도 배경도
-OSM이다.
+라이선스가 적용됨. 일부 그림의 지도 배경도
+OSM임.
 
 © OpenStreetMap contributors
