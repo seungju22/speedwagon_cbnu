@@ -1,0 +1,123 @@
+{
+ "counts_new": {
+  "f_hedge": 140,
+  "f_wood": 478,
+  "f_green": 133,
+  "f_n13": 128
+ },
+ "new_total": 879,
+ "kept_v51e": 78,
+ "total_extra": 957,
+ "v51e_total": 121,
+ "gaps": {
+  "f_hedge:물체끼리(줄기)": 5,
+  "f_wood:수관 차로 0.65 m": 29,
+  "f_wood:물체끼리(수관)": 218,
+  "f_wood:물체끼리(줄기)": 10,
+  "f_wood:차로·인도 0.5 m": 1,
+  "f_wood:레인렛 0.5 m": 19,
+  "f_n13:물체끼리(줄기)": 1
+ },
+ "bad": [],
+ "bad_n": 0,
+ "wood": [
+  {
+   "way": "378419076",
+   "osm_m2": 37030,
+   "seen_m2": 31976,
+   "cand": 755,
+   "placed": 478
+  }
+ ],
+ "plates": [
+  {
+   "layer": "f_green",
+   "way": "452267230",
+   "tag": "leisure=park",
+   "free_m2": 388.7,
+   "tiles": 22,
+   "covered_m2": 92.3
+  },
+  {
+   "layer": "f_green",
+   "way": "468642284",
+   "tag": "leisure=common",
+   "free_m2": 57.9,
+   "tiles": 6,
+   "covered_m2": 25.2
+  },
+  {
+   "layer": "f_green",
+   "way": "471400731",
+   "tag": "leisure=pitch soccer",
+   "free_m2": 599.0,
+   "tiles": 36,
+   "covered_m2": 176.1
+  },
+  {
+   "layer": "f_green",
+   "way": "472455904",
+   "tag": "landuse=grass",
+   "free_m2": 121.6,
+   "tiles": 3,
+   "covered_m2": 12.6
+  },
+  {
+   "layer": "f_green",
+   "way": "472455905",
+   "tag": "landuse=grass",
+   "free_m2": 59.7,
+   "tiles": 5,
+   "covered_m2": 21.0
+  },
+  {
+   "layer": "f_green",
+   "way": "472455907",
+   "tag": "landuse=grass",
+   "free_m2": 26.4,
+   "tiles": 1,
+   "covered_m2": 4.2
+  },
+  {
+   "layer": "f_green",
+   "way": "485638625",
+   "tag": "leisure=park",
+   "free_m2": 716.7,
+   "tiles": 28,
+   "covered_m2": 117.4
+  },
+  {
+   "layer": "f_green",
+   "way": "648968554",
+   "tag": "leisure=park",
+   "free_m2": 173.9,
+   "tiles": 15,
+   "covered_m2": 100.6
+  },
+  {
+   "layer": "f_green",
+   "way": "665834143",
+   "tag": "leisure=pitch",
+   "free_m2": 130.6,
+   "tiles": 2,
+   "covered_m2": 8.4
+  },
+  {
+   "layer": "f_green",
+   "way": "765358662",
+   "tag": "leisure=park",
+   "free_m2": 736.1,
+   "tiles": 15,
+   "covered_m2": 62.9
+  }
+ ],
+ "hedge_lines": 3,
+ "cells_filled": 66,
+ "rules": "줄기(0.6 m, 관목·표석은 몸) 차로·인도 0.5 m 밖 / 수관 차로 0.65 m 밖(충돌 상자 0.3 m 규칙보다 넓음) / 레인렛 0.5 m / 건물·주차장·운동장·정문·보행자 선 / 물체끼리 줄기 1.2 m(관목 0.5 m)·수관 50% / 판 차로·인도 0.3 m·건물 0.2 m",
+ "d_path_max": {
+  "f_hedge": 19.99,
+  "f_wood": 356.96,
+  "f_green": 551.74,
+  "f_n13": 43.31
+ }
+}

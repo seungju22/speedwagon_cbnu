@@ -1,0 +1,71 @@
+{
+ "base": "v5.1d(layers_v51d/steps_v51d.csv 단계 1)",
+ "script": "map/scripts/s107_make_v51e.py",
+ "script_sha256": "9a4b90f5e60924e029c1ff71e98dcdb64d077d392223041e41ac8bb29a1ee1be",
+ "src": {
+  "v414": {
+   "path": "map/data/layers_v414/layers_v414.json",
+   "sha256": "89bf7e2139796eace42f42a2ef96b955f9d99c7dd5550addeb242dc6180b3a3d"
+  },
+  "v417": {
+   "path": "map/data/layers_v417/layers_v417_ground.json",
+   "sha256": "375856739a0a66c1e6c5ead4f428ecc70d8d1221da272ab4f606a5587b6e84c4"
+  },
+  "v51b": {
+   "path": "map/data/layers_v51b/layers_v51b.json",
+   "sha256": "3d198fb38eda918c52ce0037ec47988fdc07c64f163b121b722e7d2532453962"
+  },
+  "steps_v51d": {
+   "path": "map/data/layers_v51d/steps_v51d.csv",
+   "sha256": "ef8b19b97c43c5c4d63b7021c943285fe017d6505c3ab0f66bbe94f59f7b4d92"
+  },
+  "trees": {
+   "path": "map/data/layers_v414/trees_layout_s90f.csv",
+   "sha256": "d10d422980b66872f6fa307c761ef3ff0c3cfad020cb1e7cf59a3bb32d64ce75"
+  },
+  "xodr": {
+   "path": "map/maps/v326/cbnu_campus_v326.xodr",
+   "sha256": "edb3b42b6bc3b3c1347cff7f533d764cdba0303f14a23e24bb8393421adb58e1"
+  },
+  "l2": {
+   "path": "map/maps/v33zb/lanelet2_map.osm",
+   "sha256": "4f35823fa736d283c052515fea8f0e74929c1d4d971159077f2a9d1e3fb11d20"
+  },
+  "osm": {
+   "path": "map/data/raw/cbnu_campus.osm",
+   "sha256": "c383870eb4d1e196aa4045f5448b2a0266befab6e626460cd994e18f11f98cdf"
+  },
+  "tour": {
+   "path": "integration/docs/tools/s104_tour.py",
+   "sha256": "9310732fc3bbd9f85a67d44e22c9b3678a79520f4844ff7f285dc62ac1a94ab1"
+  }
+ },
+ "params": {
+  "PINE_GAP": 7.0,
+  "PINE_JIT": 1.2,
+  "HEDGE_IN": 1.5,
+  "HEDGE_NEAR": 9.0,
+  "HEDGE_GAP": 2.2,
+  "GINKGO_GAP": 7.0,
+  "S_PINE": [
+   0.0,
+   150.0
+  ],
+  "NEAR": 40.0,
+  "seed": 107
+ },
+ "added": {
+  "e_pine": 62,
+  "e_hedge": 43,
+  "e_grass": 15,
+  "e_ginkgo": 1
+ },
+ "not_added": [
+  "N13 앞 잔디·표석·관목(사진 13): OSM 면 없음",
+  "테니스장 초록 그물 울타리(사진 15): OSM barrier 없음, 맞는 메시 시험 안 함",
+  "인도 옆 밧줄 울타리(사진 17·19): OSM 없음",
+  "가로등 더함: OSM street_lamp 0",
+  "park 765358661 잔디 위 소나무(사진 16): 사진 한 그루뿐, 이번엔 안 넣음(보수)",
+  "정문 돌기둥·돌담: v5.1b gate_B 84 에 이미 있음(더하지 않음)"
+ ]
+}

@@ -1,0 +1,84 @@
+{
+ "base": "v5.1e(layers_v51e/layers_v51e_extra.json, e_hedge 뺌) + v5.1d(steps_v51d.csv 단계 1)",
+ "script": "map/scripts/s108_make_v51f.py",
+ "script_sha256": "5727029add3a97fa0de3690e5de93cb1f7dc8f8294713464d2e3351217b0d832",
+ "src": {
+  "v51e": {
+   "path": "map/data/layers_v51e/layers_v51e_extra.json",
+   "sha256": "a7aed0d8cb882ba34d8d74bd713cf0509243ed6b32aa8daa5d1b84dcab05658c"
+  },
+  "v414": {
+   "path": "map/data/layers_v414/layers_v414.json",
+   "sha256": "89bf7e2139796eace42f42a2ef96b955f9d99c7dd5550addeb242dc6180b3a3d"
+  },
+  "v417": {
+   "path": "map/data/layers_v417/layers_v417_ground.json",
+   "sha256": "375856739a0a66c1e6c5ead4f428ecc70d8d1221da272ab4f606a5587b6e84c4"
+  },
+  "v51b": {
+   "path": "map/data/layers_v51b/layers_v51b.json",
+   "sha256": "3d198fb38eda918c52ce0037ec47988fdc07c64f163b121b722e7d2532453962"
+  },
+  "steps_v51e": {
+   "path": "map/data/layers_v51e/steps_v51e.csv",
+   "sha256": "a24554804d9c0a7272ba28947a15b9ce57fc47691aca1196d18799fce56a5ca4"
+  },
+  "trees": {
+   "path": "map/data/layers_v414/trees_layout_s90f.csv",
+   "sha256": "d10d422980b66872f6fa307c761ef3ff0c3cfad020cb1e7cf59a3bb32d64ce75"
+  },
+  "xodr": {
+   "path": "map/maps/v326/cbnu_campus_v326.xodr",
+   "sha256": "edb3b42b6bc3b3c1347cff7f533d764cdba0303f14a23e24bb8393421adb58e1"
+  },
+  "l2": {
+   "path": "map/maps/v33zb/lanelet2_map.osm",
+   "sha256": "4f35823fa736d283c052515fea8f0e74929c1d4d971159077f2a9d1e3fb11d20"
+  },
+  "osm": {
+   "path": "map/data/raw/cbnu_campus.osm",
+   "sha256": "c383870eb4d1e196aa4045f5448b2a0266befab6e626460cd994e18f11f98cdf"
+  },
+  "route": {
+   "path": "integration/logs/i5_track_s99cL3_cl.csv",
+   "sha256": "9392d0a8a093ee831a4eb3489d3b7b495abd661720c4b6927a550de71bd7d43e"
+  },
+  "cells": {
+   "path": "integration/logs/s108/a/cells.csv",
+   "sha256": "7d06eaa5381370fa5ea43d4ba6dc65483bf2a8f5539f59ca9ba562bbe87152b1"
+  },
+  "measure": {
+   "path": "integration/logs/s89/carla/measure.json",
+   "sha256": "6547a50944be2cb5915f4b1ea49ec2842c4877b84c2c36586cd5bbe87240e579"
+  },
+  "bld417": {
+   "path": "map/data/layers_v417/buildings_layout_v417.csv",
+   "sha256": "758bb68f037366792c6834aaf08664dcd5f4e01c34deb770ccdda5fc1a97a162"
+  }
+ },
+ "params": {
+  "HEDGE_S": 0.5,
+  "HEDGE_GAP": 0.75,
+  "HEDGE_IN": 1.5,
+  "HEDGE_NEAR": 9.0,
+  "WOOD_GAP": 7.0,
+  "WOOD_JIT": 1.2,
+  "WOOD_SEEN": 120.0,
+  "FILL_SEEN": 120.0,
+  "seed": 108
+ },
+ "removed": {
+  "e_hedge": 43
+ },
+ "added": {
+  "f_hedge": 140,
+  "f_wood": 478,
+  "f_green": 133,
+  "f_n13": 128
+ },
+ "not_changed": [
+  "N2 높이: OSM building:levels 8(32.0 m, v4.17 배치표). 가정값 아님 -> 결정 1 (나) 해당 없음. 사진 14 층수 7~8 과 맞음",
+  "테니스장 그물 울타리(사진 15)·인도 밧줄 울타리(사진 17·19): 크기 잰 메시 없음, 이번엔 안 넣음(3b 에서 SM_WireFence 등 크기만 잼)",
+  "OSM 면 없는 맨땅(빈 곳 목록 상위 칸 대부분): 근거 없어 안 채움"
+ ]
+}

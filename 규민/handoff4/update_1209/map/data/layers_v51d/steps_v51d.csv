@@ -1,0 +1,7 @@
+step,name,drop,load_file,load_layers,skip_v414,B_groups,B_panels,bld_actors
+0,v5.0(0동),-,map/data/layers_v50/layers_v50.json,bld50,"deco_pit,deco_walk",-,0,5176
+1,v5.1d,-,map/data/layers_v51b/layers_v51b.json,"bld51_base,r01_B,r02_B,r03_A,r04_A,r05_A,r06_A,r07_B,r08_A,r09_A,r10_A,r11_A,r12_A,r13_A,r14_A,r15_A,r16_A,gate_B","deco_pit,deco_walk,deco_gate",r07 r01 gate r02,2533,7388
+2,v5.1d-1,r02,map/data/layers_v51b/layers_v51b.json,"bld51_base,r01_B,r02_A,r03_A,r04_A,r05_A,r06_A,r07_B,r08_A,r09_A,r10_A,r11_A,r12_A,r13_A,r14_A,r15_A,r16_A,gate_B","deco_pit,deco_walk,deco_gate",r07 r01 gate,1530,6513
+3,v5.1d-2,gate,map/data/layers_v51b/layers_v51b.json,"bld51_base,r01_B,r02_A,r03_A,r04_A,r05_A,r06_A,r07_B,r08_A,r09_A,r10_A,r11_A,r12_A,r13_A,r14_A,r15_A,r16_A","deco_pit,deco_walk",r07 r01,1446,6429
+4,v5.1d-3,r01,map/data/layers_v51b/layers_v51b.json,"bld51_base,r01_A,r02_A,r03_A,r04_A,r05_A,r06_A,r07_B,r08_A,r09_A,r10_A,r11_A,r12_A,r13_A,r14_A,r15_A,r16_A","deco_pit,deco_walk",r07,442,5600
+5,v5.1d-4,r07,map/data/layers_v51b/layers_v51b.json,"bld51_base,r01_A,r02_A,r03_A,r04_A,r05_A,r06_A,r07_A,r08_A,r09_A,r10_A,r11_A,r12_A,r13_A,r14_A,r15_A,r16_A","deco_pit,deco_walk",,0,5176

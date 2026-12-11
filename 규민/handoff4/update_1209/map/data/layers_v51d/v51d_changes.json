@@ -1,0 +1,113 @@
+{
+ "version": "레이어 v5.1d(둘러보기 전용)",
+ "session": "s105",
+ "date": "2026-12-04",
+ "decision": "사용자 결정 3(세션104 판단 7): 둘러보기 길에서 보이는 외벽 동만 남기고 나머지 v5.0 회색. 목표 FPS 평균 15 이상·1 s 최저 10 이상, 못 넘으면 길에서 먼 외벽부터 하나씩 뺌",
+ "base": {
+  "layers_v51b_json": "3d198fb38eda918c52ce0037ec47988fdc07c64f163b121b722e7d2532453962",
+  "steps_v51b_csv": "2878ade8eafd6bbf891e979fa11ecab9d3a5cf218ef737b414926713d09615eb",
+  "s104_tour_py": "9310732fc3bbd9f85a67d44e22c9b3678a79520f4844ff7f285dc62ac1a94ab1"
+ },
+ "rule": "길 선분까지 패널 최소 거리 <= 50.0 m 를 '보이는 동'으로 봄(판단, 보수)",
+ "kept": [
+  {
+   "group": "r07",
+   "name": "N15 사회과학대학 본관 (N15)",
+   "dist_m": 26.9,
+   "B_panels": 442
+  },
+  {
+   "group": "r01",
+   "name": "N13 경영대학 본관 (N13)",
+   "dist_m": 30.9,
+   "B_panels": 1004
+  },
+  {
+   "group": "gate",
+   "name": "정문 gate_B",
+   "dist_m": 31.4,
+   "B_panels": 84
+  },
+  {
+   "group": "r02",
+   "name": "N2 법학전문대학원 (N2) (8 m 패널)",
+   "dist_m": 45.4,
+   "B_panels": 1003
+  }
+ ],
+ "set_to_A": [
+  {
+   "group": "r05",
+   "name": "N11 공동실험실습관 (N11)",
+   "dist_m": 99.6
+  },
+  {
+   "group": "r06",
+   "name": "N16-2 미술관 (N16-2)",
+   "dist_m": 104.7
+  },
+  {
+   "group": "r03",
+   "name": "E2 개신문화관 (E2)",
+   "dist_m": 142.2
+  },
+  {
+   "group": "r10",
+   "name": "S10 차고 (S10)",
+   "dist_m": 199.5
+  },
+  {
+   "group": "r09",
+   "name": "E3-1 NH관 (E3-1)",
+   "dist_m": 223.3
+  },
+  {
+   "group": "r11",
+   "name": " 글로컬교육스포츠센터",
+   "dist_m": 262.1
+  },
+  {
+   "group": "r14",
+   "name": "E8-4 제1 공장동 (E8-4)",
+   "dist_m": 394.3
+  },
+  {
+   "group": "r04",
+   "name": "E7-3 의과대학2호관 (E7-3)",
+   "dist_m": 409.6
+  },
+  {
+   "group": "r16",
+   "name": "E8-5 제2 공장동 (E8-5)",
+   "dist_m": 426.8
+  },
+  {
+   "group": "r12",
+   "name": "E10 학연산공동교육관 (E10)",
+   "dist_m": 430.4
+  },
+  {
+   "group": "r13",
+   "name": "E8-6 토목공학관 (E8-6)",
+   "dist_m": 466.5
+  },
+  {
+   "group": "r08",
+   "name": "E7-1 의과대학1호관 (E7-1)",
+   "dist_m": 488.8
+  },
+  {
+   "group": "r15",
+   "name": "E8-8 공학지원센터 (E8-8)",
+   "dist_m": 491.1
+  }
+ ],
+ "drop_order": [
+  "r02",
+  "gate",
+  "r01",
+  "r07"
+ ],
+ "new_actor_file": "없음(v5.1b actor 파일 층 고름만)",
+ "script": "ffc5ccbd158f6b55477e2146571e8f7a8cac1aaf0b2ea90c379e1a9b8871ac3f"
+}

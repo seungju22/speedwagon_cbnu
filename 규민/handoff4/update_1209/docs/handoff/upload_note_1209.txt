@@ -1,0 +1,11 @@
+올린 사본은 낱말만 다름(12/9 묶음).
+아래 파일은 로컬 원본과 바이트가 다름. 회차 이름·사람 호칭·띄어쓰기·문장 끝 같은 낱말만 고쳤고 숫자·경로·명령은 그대로임.
+docs/demo/README.md 는 맨 앞 두 줄(발표 메뉴 c3, 레이어 다시 만들 때 로컬 입력)과 빈 줄 하나를 더함.
+칸: 파일 / 바뀐 줄 수 / 줄 수(원본 -> 사본) / sha256 앞 16자(원본 -> 사본)
+docs/handoff_planning.md / 100 / 225 -> 225 / 154443e0395218aa -> a0fbce5edf0e59fa
+docs/map_done_criteria.md / 313 / 680 -> 680 / 6923c7d267c1b423 -> 617354af83295d17
+docs/perception_scenarios.md / 164 / 559 -> 559 / b56b160ad22238fa -> 29b5d8db6ce87619
+docs/demo/MANUAL.md / 40 / 82 -> 82 / 56ac0344dee01b95 -> 8c6bd0cd023b481e
+docs/demo/README.md / 47 / 117 -> 120 / 56bdfb799ae8d344 -> 30d03506557c09c0
+docs/handoff/README.md / 31 / 116 -> 116 / baf62d6528058933 -> 03c329b96b0056f1
+README.md(이 묶음 안내)는 새로 쓴 것이라 원본 없음.
