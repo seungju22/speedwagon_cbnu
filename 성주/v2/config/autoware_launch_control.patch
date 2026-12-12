@@ -1,0 +1,67 @@
+diff --git a/autoware_launch/config/control/autoware_autonomous_emergency_braking/autonomous_emergency_braking.param.yaml b/autoware_launch/config/control/autoware_autonomous_emergency_braking/autonomous_emergency_braking.param.yaml
+index f64b8a9d..3f6a0fc8 100644
+--- a/autoware_launch/config/control/autoware_autonomous_emergency_braking/autonomous_emergency_braking.param.yaml
++++ b/autoware_launch/config/control/autoware_autonomous_emergency_braking/autonomous_emergency_braking.param.yaml
+@@ -18,7 +18,7 @@
+     use_imu_path: true
+     limit_imu_path_lat_dev: false
+     limit_imu_path_length: true
+-    use_pointcloud_data: true
++    use_pointcloud_data: false # {OVERRIDE: sim dummy pointcloud triggers emergency stop}
+     use_predicted_object_data: false
+     use_object_velocity_calculation: true
+     check_autoware_state: true
+diff --git a/autoware_launch/config/control/trajectory_follower/longitudinal/pid.param.yaml b/autoware_launch/config/control/trajectory_follower/longitudinal/pid.param.yaml
+index 372ea454..ed19751c 100644
+--- a/autoware_launch/config/control/trajectory_follower/longitudinal/pid.param.yaml
++++ b/autoware_launch/config/control/trajectory_follower/longitudinal/pid.param.yaml
+@@ -19,7 +19,7 @@
+     enable_overshoot_emergency: false # {OVERRIDE}
+     enable_large_tracking_error_emergency: true
+     enable_slope_compensation: true
+-    enable_keep_stopped_until_steer_convergence: true
++    enable_keep_stopped_until_steer_convergence: false
+ 
+     # state transition
+     drive_state_stop_dist: 0.5
+diff --git a/autoware_launch/config/planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/autoware_behavior_path_static_obstacle_avoidance_module/static_obstacle_avoidance.param.yaml b/autoware_launch/config/planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/autoware_behavior_path_static_obstacle_avoidance_module/static_obstacle_avoidance.param.yaml
+index 75bcf129..e409c412 100644
+--- a/autoware_launch/config/planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/autoware_behavior_path_static_obstacle_avoidance_module/static_obstacle_avoidance.param.yaml
++++ b/autoware_launch/config/planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner/autoware_behavior_path_static_obstacle_avoidance_module/static_obstacle_avoidance.param.yaml
+@@ -152,7 +152,7 @@
+           # "auto"   : generate candidate path. if RTC is running as AUTO mode, the ego avoids it automatically.
+           # "manual" : generate candidate path and wait operator approval even if RTC is running as AUTO mode.
+           # "ignore" : never avoid it.
+-          policy: "manual"                              # [-]
++          policy: "auto" # {OVERRIDE: sim demo, avoid stopped car in lane}
+           condition:
+             th_stopped_time: 3.0                        # [s]
+             th_moving_distance: 1.0                     # [m]
+@@ -245,11 +245,11 @@
+         lateral:
+           th_avoid_execution: 0.09                      # [m] FOR DEVELOPER
+           th_small_shift_length: 0.101                  # [m] FOR DEVELOPER
+-          soft_drivable_bound_margin: 0.3               # [m]
+-          hard_drivable_bound_margin: 0.3               # [m]
++          soft_drivable_bound_margin: 0.0 # {OVERRIDE}
++          hard_drivable_bound_margin: 0.0 # {OVERRIDE}
+           max_right_shift_length: 5.0                   # [m] FOR DEVELOPER
+           max_left_shift_length: 5.0                    # [m] FOR DEVELOPER
+-          max_deviation_from_lane: 0.2                  # [m]
++          max_deviation_from_lane: 2.0 # {OVERRIDE: sim demo, allow opposite lane use}
+           # approve the next shift line after reaching this percentage of the current shift line length.
+           # this parameter is added to allow waiting for the return of shift approval until the occlusion behind the avoid target is clear.
+           # this feature can be disabled by setting this parameter to 0.0.
+diff --git a/autoware_launch/config/planning/scenario_planning/lane_driving/motion_planning/autoware_path_optimizer/path_optimizer.param.yaml b/autoware_launch/config/planning/scenario_planning/lane_driving/motion_planning/autoware_path_optimizer/path_optimizer.param.yaml
+index 069ab7e7..ddef8b29 100644
+--- a/autoware_launch/config/planning/scenario_planning/lane_driving/motion_planning/autoware_path_optimizer/path_optimizer.param.yaml
++++ b/autoware_launch/config/planning/scenario_planning/lane_driving/motion_planning/autoware_path_optimizer/path_optimizer.param.yaml
+@@ -3,7 +3,7 @@
+     option:
+       enable_skip_optimization: false                              # skip elastic band and model predictive trajectory
+       enable_reset_prev_optimization: false                        # If true, optimization has no fix constraint to the previous result.
+-      enable_outside_drivable_area_stop: true                      # stop if the ego's trajectory footprint is outside the drivable area
++      enable_outside_drivable_area_stop: false                      # stop if the ego's trajectory footprint is outside the drivable area
+       use_footprint_polygon_for_outside_drivable_area_check: false # If false, only the footprint's corner points are considered.
+ 
+       debug:
