@@ -1,0 +1,17 @@
+t,kind,detail
+257.55,STALL,"{""msg"": ""15s 이상 정지, 감시 원인 없음 - 다른 모듈/MRM 확인""}"
+365.10,INJECT,cross 25 -3 -> v1
+365.95,TIER,CRUISE -> CAUTION | CAUTION:v1 ttc=4.1s gap=20.6m
+369.45,TIER,CAUTION -> CRUISE | APPROACH end=30.0m
+511.95,ARRIVAL,"{""stop"": ""back_gate"", ""dist"": 0.46, ""lon_err"": -0.46, ""lat_err"": -0.0, ""yaw_err_deg"": 0.1}"
+1061.38,INJECT,static 25 -> v1
+1064.05,TIER,CRUISE -> CAUTION | CAUTION:v1 ttc=4.5s gap=17.8m
+1067.55,TIER,CAUTION -> BRAKE | BRAKE:v1 ttc=2.5s gap=9.9m
+1069.85,TIER,BRAKE -> EMERGENCY | EMERGENCY:v1 ttc=0.9s gap=3.8m
+1070.25,HOLD,ON v1 gap=3.1m
+1070.25,GATE_ESTOP,ON
+1070.95,TIER,EMERGENCY -> BRAKE | BRAKE:v1 ttc=0.8s gap=3.1m
+1088.65,HOLD,OFF 장애물이 회랑을 벗어남
+1088.65,GATE_ESTOP,CLEAR
+1089.35,STALL,"{""msg"": ""15s 이상 정지, 감시 원인 없음 - 다른 모듈/MRM 확인""}"
+1089.35,TIER,BRAKE -> CRUISE | CURVE cap=21.8km/h

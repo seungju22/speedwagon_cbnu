@@ -1,0 +1,13 @@
+t,kind,detail
+152.78,ARRIVAL,"{""stop"": ""yangseong_se"", ""dist"": 1.57, ""lon_err"": -1.57, ""lat_err"": 0.05, ""yaw_err_deg"": -1.8}"
+799.13,INJECT,static 25 -> v1
+800.78,TIER,CRUISE -> CAUTION | CAUTION:v1 ttc=4.5s gap=18.6m
+803.48,TIER,CAUTION -> BRAKE | BRAKE:v1 ttc=2.5s gap=9.9m
+806.08,TIER,BRAKE -> EMERGENCY | EMERGENCY:v1 ttc=0.9s gap=3.7m
+806.39,HOLD,ON v1 gap=3.1m
+806.40,GATE_ESTOP,ON
+807.29,TIER,EMERGENCY -> BRAKE | BRAKE:v1 ttc=0.8s gap=3.1m
+829.18,HOLD,OFF 장애물이 회랑을 벗어남
+829.18,GATE_ESTOP,CLEAR
+829.88,TIER,BRAKE -> CRUISE | CURVE cap=14.2km/h
+1078.18,ARRIVAL,"{""stop"": ""middle_gate_s"", ""dist"": 0.47, ""lon_err"": -0.47, ""lat_err"": -0.0, ""yaw_err_deg"": 0.0}"

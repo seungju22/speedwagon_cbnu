@@ -419,12 +419,15 @@ class Supervisor:
                     self.moved = False
             name, dist = self.nearest_stop(x, y)
             at_stop = name is not None and dist < c["stop_radius"]   # 정류장에서 승객을 기다리는 중이면 경고하지 않는다
-            if (now - self.still_since > c["stall_s"] and d.tier == 0 and not self.stall_warned
+            if d.tier != 0 or getattr(self, "free_since", None) is None:
+                self.free_since = now
+            if (now - self.free_since > c["stall_s"] and d.tier == 0 and not self.stall_warned
                     and not at_stop and not no_path and path.length - d.s_e > 5.0):
                 self.events.append(dict(kind="STALL", msg=f"{c['stall_s']:.0f}s 이상 정지, 감시 원인 없음 - 다른 모듈/MRM 확인"))
                 self.stall_warned = True
         else:
             self.still_since = None
+            self.free_since = None
             self.stall_warned = False
 
     def nearest_stop(self, x, y):
@@ -768,14 +771,21 @@ def run_ros():
             m.data = self.status_line()
             self.pub_status.publish(m)
 
-    rclpy.init()
+    try:
+        from rclpy.signals import SignalHandlerOptions
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+    except ImportError:
+        rclpy.init()
     node = SupervisorNode()
     try:
         rclpy.spin(node)
     except KeyboardInterrupt:
         pass
     finally:
-        node.release()
+        try:
+            node.release()
+        except Exception as e:
+            print('release failed:', e)
         node.f_tick.close()
         node.f_ev.close()
         node.destroy_node()

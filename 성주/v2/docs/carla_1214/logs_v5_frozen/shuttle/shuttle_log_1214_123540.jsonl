@@ -1,0 +1,12 @@
+{"t": 1797251755.12, "event": "station_button", "stop": "2", "stop_name": "양성재", "eta_s": 110.2}
+{"t": 1797251763.47, "event": "depart", "stop": "1", "stop_name": "정문", "goal": "2", "vias": []}
+{"t": 1797251894.14, "event": "served_station", "stop": "2", "stop_name": "양성재", "waited_s": 139.0}
+{"t": 1797251894.14, "event": "arrive", "stop": "2", "stop_name": "양성재", "stop_err_m": 0.469, "door": true}
+{"t": 1797251990.38, "event": "depart", "stop": "2", "stop_name": "양성재", "goal": "6", "vias": ["3", "4", "5"]}
+{"t": 1797252200.64, "event": "pass_via_point", "stop": "2", "stop_name": "양성재", "idx": 0}
+{"t": 1797252544.15, "event": "stop_reason", "stop": "6", "stop_name": "개성재", "why": "안전 감시 정지 유지 (BRAKE:v1 ttc=0.8s gap=3.1m)"}
+{"t": 1797252566.64, "event": "stop_reason", "stop": "6", "stop_name": "개성재", "why": "안전 감시 감속 (CURVE cap=14.2km/h)"}
+{"t": 1797252567.15, "event": "watchdog_stuck", "stop": "6", "stop_name": "개성재", "stage": 1}
+{"t": 1797252567.64, "event": "watchdog_unstuck", "stop": "6", "stop_name": "개성재", "stuck_s": 23.5}
+{"t": 1797252692.15, "event": "uturn_done", "stop": "6", "stop_name": "개성재", "uturn": "library_corner", "wait_s": 0.0, "forced": false}
+{"t": 1797252815.64, "event": "arrive", "stop": "6", "stop_name": "개성재", "stop_err_m": 0.467, "door": false}

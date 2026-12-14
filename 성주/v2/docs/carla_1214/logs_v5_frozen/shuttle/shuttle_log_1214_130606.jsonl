@@ -1,0 +1,5 @@
+{"t": 1797253595.56, "event": "station_button", "stop": "2", "stop_name": "양성재", "eta_s": 110.2}
+{"t": 1797253595.77, "event": "depart", "stop": "1", "stop_name": "정문", "goal": "2", "vias": []}
+{"t": 1797253640.37, "event": "stop_reason", "stop": "2", "stop_name": "양성재", "why": "안전 감시 비상정지 (EMERGENCY:v1 ttc=0.5s gap=2.2m)"}
+{"t": 1797253640.87, "event": "stop_reason", "stop": "2", "stop_name": "양성재", "why": "안전 감시 정지 유지 (BRAKE:v1 ttc=0.5s gap=2.1m)"}
+{"t": 1797253661.88, "event": "stop_reason", "stop": "2", "stop_name": "양성재", "why": "안전 감시 감속 (APPROACH end=30.0m)"}

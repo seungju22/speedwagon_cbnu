@@ -150,6 +150,7 @@ class ShuttleCore:
         self.last_tick = None
         self.stuck_t = 0.0
         self.stuck_stage = 0
+        self.free_t = 0.0
         self.disengaged_t = 0.0
         self.route_lost_t = 0.0
         self.recovering = False
@@ -750,7 +751,7 @@ class ShuttleCore:
                 self.log_event('watchdog_unstuck', self.goal_key, stuck_s=round(self.stuck_t, 1))
                 if self.stuck_stage >= 2:
                     self.alert = None          # 막힘 경고만 지움 (유턴 경고는 유턴 쪽에서)
-            self.stuck_t, self.stuck_stage, self.stop_why = 0.0, 0, None
+            self.stuck_t, self.stuck_stage, self.stop_why, self.free_t = 0.0, 0, None, 0.0
             return
         self.stuck_t += dt
         why = self.stop_reason()
@@ -766,6 +767,7 @@ class ShuttleCore:
             self.arrive_at(g)
             return
         if why:                                # 이유가 있는 정지: 경로를 다시 걸어도 소용없고 위험할 수 있음
+            self.free_t = 0.0
             if why != self.stop_why:
                 self.stop_why = why
                 self.info(f'정지 이유: {why}')
@@ -777,7 +779,8 @@ class ShuttleCore:
                 self.log_event('watchdog_stuck', self.goal_key, stage=2, why=why)
             return
         self.stop_why = None
-        if self.stuck_t >= P.STUCK_SEC and self.stuck_stage == 0:
+        self.free_t += dt
+        if self.free_t >= P.STUCK_SEC and self.stuck_stage == 0:
             self.stuck_stage = 1
             self.warn(f'정류장이 아닌 곳에서 {P.STUCK_SEC:.0f}초째 서 있습니다. 경로를 다시 걸어 봅니다.')
             self.log_event('watchdog_stuck', self.goal_key, stage=1)
@@ -1012,7 +1015,7 @@ class ShuttleCore:
         self.going_idle = False
         self.extend_failed = None
         self.leg_uturns, self.uturn = [], None
-        self.stuck_t, self.stuck_stage, self.alert = 0.0, 0, None
+        self.stuck_t, self.stuck_stage, self.alert, self.free_t = 0.0, 0, None, 0.0
 
     def stop_error(self, k):
         xy = self.pose_xy()
@@ -1166,7 +1169,7 @@ class ShuttleCore:
                 self.leg_uturns = self.uturns_on_leg(frm, vias) if target != PARK else []
                 self.uturn = None
                 self.hold_on = False
-                self.stuck_t, self.stuck_stage, self.alert = 0.0, 0, None
+                self.stuck_t, self.stuck_stage, self.alert, self.free_t = 0.0, 0, None, 0.0
                 self.state = "MOVING"
                 self.log_event('depart', frm, goal=target, vias=vias)
                 return
