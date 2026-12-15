@@ -150,8 +150,10 @@ def make_sim_cmd(sim, core, B, lock, speed):
                     core.info(f'[가짜] {d:.0f} m 앞에서 보행자가 오른쪽에서 건넘')
                 else:
                     cls, name = ("pedestrian", "보행자") if a == "obj_ped" else ("car", "선 차")
-                    B.scripted_objects.append({"id": f"{cls}{t:.0f}", "cls": cls, "x": x, "y": y, "t0": t, "t1": t + 30})
-                    core.info(f'[가짜] {d:.0f} m 앞 차로에 {name} 30초')
+                    dur = float(30.0 if body.get("dur") is None else body.get("dur"))   # 0 이하 = 안 사라짐 (지우기 누를 때까지)
+                    B.scripted_objects.append({"id": f"{cls}{t:.0f}", "cls": cls, "x": x, "y": y, "t0": t,
+                                               "t1": t + dur if dur > 0 else 1e18})
+                    core.info(f'[가짜] {d:.0f} m 앞 차로에 {name} ' + (f'{dur:.0f}초' if dur > 0 else '(지울 때까지)'))
             elif a == "obj_clear":
                 B.scripted_objects.clear()
                 core.info('[가짜] 넣은 물체 다 지움')

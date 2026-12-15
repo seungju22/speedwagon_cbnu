@@ -41,6 +41,7 @@ select{width:auto} table{width:100%;border-collapse:collapse;font-size:13px} td,
   <label><input id="auto" type="checkbox" checked style="width:auto"> 다 건넌 보행자·지나간 차 자동으로 지움</label></div>
  <div class="row"><b style="width:70px">차</b>
   <button onclick="add('car_stopped')">앞에 선 차</button>
+  <button onclick="add('car_parked')">길가에 세운 차 (비켜 가기 시험)</button>
   <button onclick="add('car_stopped_opp')">맞은편 차로에 선 차</button>
   <button onclick="add('car_lead')">앞에서 천천히 가는 차</button>
   <button onclick="add('car_oncoming')">맞은편에서 오는 차</button></div>
@@ -152,17 +153,22 @@ class Scene:
             return "자차(ego_vehicle)나 앞 차로를 못 찾음"
         tf = wp.transform
         CAR = ["vehicle.tesla.model3", "vehicle.audi.a2", "vehicle.*"]
-        if kind in ("car_stopped", "car_stopped_opp"):
-            w = wp if kind == "car_stopped" else self.opposite(wp)
+        if kind in ("car_stopped", "car_stopped_opp", "car_parked"):
+            w = self.opposite(wp) if kind == "car_stopped_opp" else wp
             if w is None:
                 return "맞은편 차로를 못 찾음 (일방통행 길?)"
-            t = carla.Transform(w.transform.location + carla.Location(z=0.3), w.transform.rotation)
+            loc = w.transform.location + carla.Location(z=0.3)
+            if kind == "car_parked":                # 차로 오른쪽 끝에 붙여 세움 -> Autoware 가 '길가 주차'로 보고 비켜 갈 수 있음
+                r = w.transform.get_right_vector()
+                k = max(0.6, w.lane_width / 2 - 1.0)
+                loc = loc + carla.Location(x=r.x * k, y=r.y * k)
+            t = carla.Transform(loc, w.transform.rotation)
             a = self.spawn(CAR, "scenario_obstacle", t)
             if a is None:
                 return "자리에 다른 것이 있어 못 넣음 (거리를 바꿔 보세요)"
             a.apply_control(carla.VehicleControl(hand_brake=True, brake=1.0))
-            it = self.keep("선 차" + (" (맞은편 차로)" if w is not wp else ""), [a])
-            return f"#{it['id']} 선 차: 자차 앞 {d:.0f} m (road {w.road_id} lane {w.lane_id})"
+            it = self.keep({"car_stopped": "선 차", "car_stopped_opp": "선 차 (맞은편 차로)", "car_parked": "길가에 세운 차"}[kind], [a])
+            return f"#{it['id']} {it['name']}: 자차 앞 {d:.0f} m (road {w.road_id} lane {w.lane_id})"
         if kind in ("car_lead", "car_oncoming"):
             if kind == "car_lead":
                 path = self.lane_path(wp, 400.0)
