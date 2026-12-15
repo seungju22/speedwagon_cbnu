@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+# 12/16 sungju: campus life - a few cars driving and students walking around the campus (ASCII only)
+# usage: ~/campus_mobility_sim/.venv-carla/bin/python ~/sj/campus_life.py [--cars 6] [--walkers 20] [--seed 1]
+# Ctrl+C removes everything it spawned.
+import argparse, math, random, signal, sys, time
+import carla
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--cars", type=int, default=6)
+ap.add_argument("--walkers", type=int, default=20)
+ap.add_argument("--seed", type=int, default=1)
+ap.add_argument("--vmin", type=float, default=15.0, help="car speed min km/h")
+ap.add_argument("--vmax", type=float, default=25.0, help="car speed max km/h")
+ap.add_argument("--cross", type=float, default=0.05, help="share of walkers that may cross roads (0..1)")
+ap.add_argument("--keep_ego", type=float, default=40.0, help="no car spawns closer than this to the shuttle (m)")
+ap.add_argument("--radius", type=float, default=150.0, help="keep life within this distance of the shuttle (m)")
+a = ap.parse_args()
+random.seed(a.seed)
+
+stop = [False]
+signal.signal(signal.SIGINT, lambda *_: stop.__setitem__(0, True))
+signal.signal(signal.SIGTERM, lambda *_: stop.__setitem__(0, True))
+
+cl = carla.Client("localhost", 2000)
+cl.set_timeout(20.0)
+world = cl.get_world()
+world.wait_for_tick(10.0)
+cmap = world.get_map()
+bpl = world.get_blueprint_library()
+
+
+def ego():
+    for v in world.get_actors().filter("vehicle.*"):
+        if v.attributes.get("role_name") == "ego_vehicle":
+            return v
+    return None
+
+
+E = ego()
+if E is None:
+    sys.exit("ego_vehicle not found (start Autoware first)")
+
+car_bps = [b for b in bpl.filter("vehicle.*")
+           if b.get_attribute("number_of_wheels").as_int() == 4 and "sprinter" not in b.id
+           and not any(k in b.id for k in ("firetruck", "ambulance", "carlacola", "cybertruck", "fusorosa", "european_hgv"))]
+lane_wps = [w for w in cmap.generate_waypoints(15.0) if w.lane_type == carla.LaneType.Driving and not w.is_junction]
+print(f"lane points {len(lane_wps)}, car models {len(car_bps)}", flush=True)
+cars, walkers, ctrls = [], [], []
+
+
+def far_from_ego(loc, d):
+    e = E.get_location()
+    return math.hypot(loc.x - e.x, loc.y - e.y) >= d
+
+
+def spawn_car():
+    for _ in range(400):
+        wp = random.choice(lane_wps)
+        loc = wp.transform.location
+        if not far_from_ego(loc, a.keep_ego) or far_from_ego(loc, a.radius):
+            continue
+        if any(math.hypot(loc.x - c["wp"].transform.location.x, loc.y - c["wp"].transform.location.y) < 25 for c in cars):
+            continue
+        bp = random.choice(car_bps)
+        if bp.has_attribute("color"):
+            bp.set_attribute("color", random.choice(bp.get_attribute("color").recommended_values))
+        bp.set_attribute("role_name", "campus_car")
+        tf = carla.Transform(carla.Location(loc.x, loc.y, loc.z + 0.05), wp.transform.rotation)
+        actor = world.try_spawn_actor(bp, tf)
+        if actor is None:
+            continue
+        actor.set_simulate_physics(False)
+        return {"a": actor, "wp": wp, "v": 0.0, "vt": random.uniform(a.vmin, a.vmax) / 3.6, "stuck": 0.0}
+    return None
+
+
+for _ in range(a.cars):
+    c = spawn_car()
+    if c:
+        cars.append(c)
+
+world.set_pedestrians_cross_factor(max(0.0, min(1.0, a.cross)))
+w_bps = list(bpl.filter("walker.pedestrian.*"))
+ctrl_bp = bpl.find("controller.ai.walker")
+def near_nav(dmin):
+    for _ in range(300):
+        loc = world.get_random_location_from_navigation()
+        if loc is not None and far_from_ego(loc, dmin) and not far_from_ego(loc, a.radius):
+            return loc
+    return None
+
+
+for _ in range(a.walkers * 3):
+    if len(walkers) >= a.walkers:
+        break
+    loc = near_nav(15.0)
+    if loc is None:
+        continue
+    bp = random.choice(w_bps)
+    if bp.has_attribute("is_invincible"):
+        bp.set_attribute("is_invincible", "false")
+    bp.set_attribute("role_name", "campus_walker")
+    w = world.try_spawn_actor(bp, carla.Transform(carla.Location(loc.x, loc.y, loc.z + 1.0)))
+    if w is not None:
+        walkers.append(w)
+world.wait_for_tick(10.0)
+for w in walkers:
+    c = world.try_spawn_actor(ctrl_bp, carla.Transform(), attach_to=w)
+    if c is not None:
+        ctrls.append(c)
+world.wait_for_tick(10.0)
+for c in ctrls:
+    c.start()
+    dst = near_nav(0.0)
+    if dst is not None:
+        c.go_to_location(dst)
+    c.set_max_speed(random.uniform(1.0, 1.6))
+print(f"campus life: {len(cars)} cars, {len(walkers)} students ({len(ctrls)} walking). Ctrl+C to remove", flush=True)
+
+
+def blocked(car):
+    tf = car["a"].get_transform()
+    f = tf.get_forward_vector()
+    p = tf.location
+    best = None
+    others = [E] + [c["a"] for c in cars if c is not car] + walkers
+    for o in others:
+        try:
+            q = o.get_location()
+        except RuntimeError:
+            continue
+        dx, dy = q.x - p.x, q.y - p.y
+        ahead = dx * f.x + dy * f.y
+        side = abs(-dx * f.y + dy * f.x)
+        if 0.0 < ahead < 16.0 and side < 2.2:
+            best = ahead if best is None else min(best, ahead)
+    return best
+
+
+t_last, n_tick, fps = time.time(), 0, 0.0
+try:
+    while not stop[0]:
+        snap = world.wait_for_tick(10.0)
+        dt = min(max(snap.timestamp.delta_seconds, 0.0), 0.2)
+        for car in list(cars):
+            d = blocked(car)
+            if d is not None and d < 7.0:
+                want = 0.0
+            elif d is not None:
+                want = min(car["vt"], 0.6 * (d - 6.0))
+            else:
+                want = car["vt"]
+            if car["wp"].is_junction or len(car["wp"].next(8.0)) > 1:
+                want = min(want, 3.0)
+            acc = 1.5 if want > car["v"] else -3.0
+            car["v"] = max(0.0, min(want, car["v"] + acc * dt)) if acc > 0 else max(want, car["v"] + acc * dt)
+            step = car["v"] * dt
+            if step > 0.01:
+                nxt = car["wp"].next(step)
+                if not nxt:
+                    car["a"].destroy()
+                    cars.remove(car)
+                    nc = spawn_car()
+                    if nc:
+                        cars.append(nc)
+                    continue
+                car["wp"] = random.choice(nxt)
+                wl = car["wp"].transform
+                car["a"].set_transform(carla.Transform(carla.Location(wl.location.x, wl.location.y, wl.location.z + 0.05), wl.rotation))
+            car["stuck"] = car["stuck"] + dt if car["v"] < 0.1 else 0.0
+            if car["stuck"] > 60.0 and far_from_ego(car["a"].get_location(), 30.0):
+                car["a"].destroy()
+                cars.remove(car)
+                nc = spawn_car()
+                if nc:
+                    cars.append(nc)
+        n_tick += 1
+        if n_tick % 100 == 0:
+            for car in list(cars):
+                if far_from_ego(car["a"].get_location(), 1.8 * a.radius):
+                    car["a"].destroy()
+                    cars.remove(car)
+                    nc = spawn_car()
+                    if nc:
+                        cars.append(nc)
+            for w, c in zip(walkers, ctrls):
+                try:
+                    if far_from_ego(w.get_location(), 1.8 * a.radius):
+                        loc = near_nav(25.0)
+                        if loc is not None:
+                            w.set_location(carla.Location(loc.x, loc.y, loc.z + 1.0))
+                            dst = near_nav(0.0)
+                            if dst is not None:
+                                c.go_to_location(dst)
+                    elif random.random() < 0.3:
+                        dst = near_nav(0.0)
+                        if dst is not None:
+                            c.go_to_location(dst)
+                except RuntimeError:
+                    pass
+        if time.time() - t_last >= 10.0:
+            fps = n_tick / (time.time() - t_last)
+            print(f"sim {fps:4.1f} ticks/s, cars {len(cars)}, students {len(walkers)}", flush=True)
+            t_last, n_tick = time.time(), 0
+finally:
+    print("removing campus life ...", flush=True)
+    for c in ctrls:
+        try:
+            c.stop()
+        except RuntimeError:
+            pass
+    ids = [c.id for c in ctrls] + [w.id for w in walkers] + [c["a"].id for c in cars]
+    cl.apply_batch([carla.command.DestroyActor(i) for i in ids])
+    print(f"removed {len(ids)} actors", flush=True)

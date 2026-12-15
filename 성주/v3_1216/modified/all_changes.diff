@@ -1,0 +1,441 @@
+diff --git "a/\354\260\254\354\235\2742/v5/control/safety_supervisor.py" "b/\354\260\254\354\235\2742/v5/control/safety_supervisor.py"
+index c75c925..a6a0493 100644
+--- "a/\354\260\254\354\235\2742/v5/control/safety_supervisor.py"
++++ "b/\354\260\254\354\235\2742/v5/control/safety_supervisor.py"
+@@ -331,6 +331,26 @@ class Supervisor:
+                         cand.append((t * vpl / veff, t, vpl * t, False))
+                         break
+                     t += 0.2
++            if o.src == "cam":
++                cand = []         # [sungju 12/15e] camera-only position is rough: never brake on it, only slow down
++            # [sungju 12/15] person (camera label) near the road ahead: slow down early even if not walking toward us
++            if o.cls == "pedestrian" and getattr(o, "cam", False) and so > s_e and abs(lo) - ext_lat <= c.get("ped_zone", 4.0):
++                g0 = so - s_e - c["front_offset"] - ext_lon
++                if 0.0 < g0 <= c.get("ped_look", 25.0):
++                    pcap = min(c.get("ped_kmh", 10.0) / 3.6, worst[1])
++                    if worst[0] < 1 or (worst[0] == 1 and pcap < worst[1]):
++                        worst = (1, pcap, float("inf"), g0, o.id)
++                    # [sungju 12/15g] person inside the lane, or walking toward it: plan a gentle stop ped_stand before
++                    vlat = -o.vx * math.sin(hd) + o.vy * math.cos(hd)
++                    toward = lo * vlat < 0 and abs(vlat) > 0.3
++                    # [sungju 12/15h] camera-only person already inside the lane also gets the gentle stop
++                    if (o.src == "real" and (abs(lo) - ext_lat <= hw or (toward and abs(lo) - ext_lat <= c.get("ped_near", 3.0)))) \
++                            or (o.src == "cam" and abs(lo) - ext_lat <= hw):
++                        ps = c.get("ped_stand", 6.0)
++                        scap = min(pcap, math.sqrt(2.0 * c.get("ped_a", 0.8) * max(g0 - ps, 0.0)))
++                        geff = g0 - (ps - c["standoff"])
++                        if worst[0] < 2 or (worst[0] == 2 and scap < worst[1]):
++                            worst = (2, scap, float("inf"), geff, o.id)
+             for ttc_r, ttc, gap, in_lane in cand:
+                 gap = max(gap, 0.0)
+                 stop_d = max(gap - c["standoff"], 0.0)
+@@ -472,6 +492,136 @@ class Supervisor:
+ # ======================================================================
+ # ROS 2 연결부 (CARLA 로 옮길 때 이 부분만 교체)
+ # ======================================================================
++class VelEst:
++    """[sungju 12/15] clustering objects come with 0 m/s and changing ids: associate by position, fit velocity"""
++    def __init__(self, win_s=1.0, gate=1.5, keep_s=0.6, min_span=0.5, min_disp=0.5, min_v=0.6):
++        self.tr = []
++        self.win_s, self.gate, self.keep_s = win_s, gate, keep_s
++        self.min_span, self.min_disp, self.min_v = min_span, min_disp, min_v
++
++    def update(self, objs, now):
++        self.tr = [t for t in self.tr if now - t["last"] < self.keep_s]
++        used = set()
++        for o in objs:
++            best, bd = None, self.gate
++            for i, t in enumerate(self.tr):
++                if i in used:
++                    continue
++                _, lx, ly = t["h"][-1]
++                d = math.hypot(o.x - lx, o.y - ly)
++                if d < bd:
++                    best, bd = i, d
++            if best is None:
++                self.tr.append({"h": [(now, o.x, o.y)], "last": now})
++                used.add(len(self.tr) - 1)
++                continue
++            used.add(best)
++            t = self.tr[best]
++            t["h"].append((now, o.x, o.y))
++            t["last"] = now
++            t["h"] = [h for h in t["h"] if now - h[0] <= self.win_s]
++            if math.hypot(o.vx, o.vy) > 0.2:
++                continue
++            h = t["h"]
++            span = h[-1][0] - h[0][0]
++            if len(h) < 4 or span < self.min_span:
++                continue
++            if math.hypot(h[-1][1] - h[0][1], h[-1][2] - h[0][2]) < self.min_disp:
++                continue
++            tm = sum(e[0] for e in h) / len(h)
++            xm = sum(e[1] for e in h) / len(h)
++            ym = sum(e[2] for e in h) / len(h)
++            stt = sum((e[0] - tm) ** 2 for e in h)
++            vx = sum((e[0] - tm) * (e[1] - xm) for e in h) / stt
++            vy = sum((e[0] - tm) * (e[2] - ym) for e in h) / stt
++            if math.hypot(vx, vy) >= self.min_v:
++                o.vx, o.vy = vx, vy
++        return objs
++
++
++class CamFusion:
++    """[sungju 12/15] give LiDAR objects a class from the front camera (cam_yolo.py -> UDP JSON with bearings)"""
++    MAP = {"person": "pedestrian", "bicycle": "bicycle", "motorcycle": "motorcycle",
++           "car": "car", "bus": "bus", "truck": "truck"}
++
++    def __init__(self, port=47555, cam_fwd=4.3, max_age=0.5, keep_s=1.5, tol_deg=3.0):
++        import socket
++        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
++        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
++        self.sock.bind(("127.0.0.1", port))
++        self.sock.setblocking(False)
++        self.cam_fwd, self.max_age, self.keep_s, self.tol = cam_fwd, max_age, keep_s, tol_deg
++        self.dets, self.t_det, self.labels, self.n_msg, self.ann = [], -1e9, [], 0, {}
++
++    def poll(self, now):
++        while True:
++            try:
++                data = self.sock.recv(65535)
++            except (BlockingIOError, OSError):
++                break
++            try:
++                self.dets = json.loads(data.decode()).get("dets", [])
++                self.t_det = now
++                self.n_msg += 1
++            except ValueError:
++                pass
++
++    def apply(self, objs, ego, now):
++        self.poll(now)
++        x, y, yaw, _ = ego
++        c, s = math.cos(yaw), math.sin(yaw)
++        cx, cy = x + self.cam_fwd * c, y + self.cam_fwd * s
++        new = []
++        if now - self.t_det < self.max_age:
++            geo = []
++            for o in objs:
++                dx, dy = o.x - cx, o.y - cy
++                fwd, lat = dx * c + dy * s, -dx * s + dy * c
++                if fwd > 0.5:
++                    geo.append((o, fwd, math.degrees(math.atan2(lat, fwd)), math.degrees(math.atan2(o.r, fwd))))
++            for d in self.dets:
++                cls = self.MAP.get(d.get("cls"))
++                if cls is None:
++                    continue
++                best = None
++                for o, fwd, b, w in geo:
++                    if d.get("d") and abs(fwd - d["d"]) > max(3.0, 0.35 * d["d"]):
++                        continue          # [sungju 12/15e] camera ground distance must roughly agree
++                    if d["b_r"] - self.tol - w <= b <= d["b_l"] + self.tol + w:
++                        if best is None or fwd < best[1]:
++                            best = (o, fwd)
++                if best is None and cls == "pedestrian" and d.get("d") and d["d"] < 40.0:
++                    rb = math.radians(d["b_c"])
++                    f2, l2 = d["d"] * math.cos(rb), d["d"] * math.sin(rb)
++                    co = Obj(id="cam%d" % len(new), x=cx + f2 * c - l2 * s, y=cy + f2 * s + l2 * c,
++                             r=0.4, cls="pedestrian", src="cam")
++                    co.cam = True
++                    objs.append(co)
++                    if now - self.ann.get("cam", -1e9) > 30.0:
++                        self.ann["cam"] = now
++                        new.append(("cam-only", "pedestrian d=%.1fm" % d["d"]))
++                if best is not None:
++                    o = best[0]
++                    if o.cls == "unknown":
++                        o.cls = cls
++                        o.cam = True
++                        if now - self.ann.get(o.id, -1e9) > 30.0:
++                            self.ann[o.id] = now
++                            new.append((o.id, cls))
++                    self.labels.append((o.x, o.y, cls, now))
++        self.labels = [l for l in self.labels if now - l[3] < self.keep_s]
++        for o in objs:
++            if o.cls != "unknown":
++                continue
++            for lx, ly, lc, lt in reversed(self.labels):
++                if math.hypot(o.x - lx, o.y - ly) < 1.5:
++                    o.cls = lc
++                    o.cam = True
++                    self.labels.append((o.x, o.y, lc, lt))
++                    break
++        return new
++
++
+ def run_ros():
+     try:
+         import rclpy
+@@ -514,6 +664,8 @@ def run_ros():
+             self.active = False        # 우리가 제한을 걸고 있는가
+             self.last_pub = (None, 0.0)
+             self.gate_estop = False
++            self.contact_latch = None          # [sungju 12/15] contact suspected -> stop until operator 'clear'
++            self.hold_gap = 1e9
+             self.hold = False          # 서 있는 장애물 앞에서 정지를 유지하는가(기어서 통과 방지)
+             self.t0 = time.monotonic()
+ 
+@@ -588,6 +740,23 @@ def run_ros():
+                 out.append(Obj(id=bytes(po.object_id.uuid).hex()[:6], x=p.position.x, y=p.position.y,
+                                vx=vx, vy=vy, r=r, cls=LABEL.get(lab, "unknown"), src="real",
+                                yaw=yaw, hl=max(0.5 * max(dims.x, dims.y), 0.3), wd=max(0.5 * min(dims.x, dims.y), 0.3)))
++            if not hasattr(self, "vest"):
++                self.vest = VelEst()
++                self.sup.c.setdefault("vel_est", 1)
++            if self.sup.c.get("vel_est", 1):
++                self.vest.update(out, time.monotonic())
++            if not hasattr(self, "camf"):
++                self.camf = None
++                try:
++                    self.camf = CamFusion()
++                    self.get_logger().info("[CAM] listening for camera detections on udp 127.0.0.1:47555")
++                except OSError as e:
++                    self.get_logger().warn(f"[CAM] fusion off: {e}")
++                for k, v in (("ped_zone", 4.0), ("ped_look", 35.0), ("ped_kmh", 7.0), ("cam_fusion", 1), ("ped_stand", 7.5), ("ped_a", 0.6)):
++                    self.sup.c.setdefault(k, v)
++            if self.camf is not None and self.ego is not None and self.sup.c.get("cam_fusion", 1):
++                for oid, cls in self.camf.apply(out, self.ego, time.monotonic()):
++                    self.event("CAM", f"{oid} -> {cls}")
+             self.real_objs = out
+ 
+         def on_judge(self, m):            # [통합]
+@@ -628,6 +797,9 @@ def run_ros():
+                     else:
+                         self.sup.c[a[1]] = type(self.sup.c[a[1]])(float(a[2]))
+                         self.say(f"{a[1]} = {self.sup.c[a[1]]}")
++                elif a[0] == "clear":
++                    self.event("LATCH", f"OFF by operator (was: {self.contact_latch})")
++                    self.contact_latch = None
+                 elif a[0] == "params":
+                     self.say(json.dumps(self.sup.c, ensure_ascii=False))
+                 elif a[0] == "status":
+@@ -691,8 +863,9 @@ def run_ros():
+             m.sender = "safety_supervisor"
+             if strong:
+                 try:
+-                    m.constraints.min_acceleration = -4.0
+-                    m.constraints.min_jerk = -6.0
++                    acc = getattr(self, "_acc", 4.0)
++                    m.constraints.min_acceleration = -acc
++                    m.constraints.min_jerk = -6.0 if acc >= 3.5 else -3.0
+                     m.constraints.max_jerk = 6.0
+                     m.use_constraints = True
+                 except AttributeError:
+@@ -746,6 +919,14 @@ def run_ros():
+             jh_kmh, jh_gate = self.jhold.cap(self.ego[3])
+             safety_kmh = cap_kmh if self.enabled else 1e9
+             cap_kmh = min(safety_kmh, pol_kmh, 1e9 if jh_kmh is None else jh_kmh)
++            if self.contact_latch and self.enabled:
++                cap_kmh = 0.0
++            # [sungju 12/15f] BRAKE: allow only the decel that is really needed (x1.4), 1.0..4.0 m/s2.
++            # EMERGENCY and judgement hold keep the old hard limit (4.0)
++            sd = max(d.gap - self.sup.c["standoff"], 0.1)
++            areq = self.ego[3] ** 2 / (2.0 * sd) if d.gap < 1e8 else 0.0
++            # [sungju 12/16o] judgement hold (U-turn wait) stops gently; EMERGENCY stays hard
++            self._acc = 4.0 if d.tier >= 3 else (1.5 if (jh_kmh is not None and d.tier < 2) else min(4.0, max(1.2, 1.5 * areq)))
+             pub_kmh = None
+             if True:      # [통합] 감시 OFF 여도 운행 정책·판단 요청은 내보냄 (원본: if self.enabled)
+                 if cap_kmh < self.sup.c["free_kmh"]:
+@@ -760,13 +941,25 @@ def run_ros():
+                 # 정지 유지(hold): 회랑 안 물체 앞 standoff+1.5 m 이내에서 느리게 서면 장애물이 사라질 때까지 정지를 유지한다.
+                 # (속도 제한 0 만으로는 Autoware 가 0.3 m/s 로 기어가 물체를 통과해 버린다)
+                 c = self.sup.c
+-                if self.enabled and d.tier >= 2 and d.gap <= c["standoff"] + 1.5 and self.ego[3] < 1.5 and not self.hold:
++                was_hold = self.hold
++                if self.enabled and d.tier >= 2 and d.gap <= c["standoff"] + 1.5 and self.ego[3] < c.get("hold_v", 0.5) and not self.hold:
+                     self.hold = True
++                    self.hold_gap = d.gap
+                     self.event("HOLD", f"ON {d.obj} gap={d.gap:.1f}m")
+-                if self.hold and (d.tier < 1 or d.gap > c["standoff"] + 4.0):
++                if self.hold and (d.tier < 2 or d.gap > c["standoff"] + 4.0):   # [sungju 12/15i] CAUTION is not a stop reason
+                     self.hold = False
+                     self.event("HOLD", "OFF 장애물이 회랑을 벗어남")
+-                want_estop = (self.enabled and ((d.hard and self.ego[3] > 0.3) or self.hold)) or jh_gate   # [통합] jh_gate
++                if self.hold:
++                    self.hold_gap = min(self.hold_gap, d.gap)
++                # [sungju 12/15] contact latch: hit while moving, or object vanished right at the bumper
++                if self.enabled and self.contact_latch is None:
++                    if (d.tier == 3 or self.hold) and d.gap <= c.get("contact_gap", 0.5) and self.ego[3] > 0.5:
++                        self.contact_latch = f"hit {d.obj} gap={d.gap:.1f}m v={self.ego[3] * 3.6:.1f}km/h"
++                    elif was_hold and not self.hold and self.hold_gap <= c.get("vanish_gap", 0.4):
++                        self.contact_latch = f"vanished at bumper ({self.hold_gap:.1f}m)"
++                    if self.contact_latch:
++                        self.event("LATCH", "ON contact suspected: " + self.contact_latch + " -> check, then cmd 'clear'")
++                want_estop = (self.enabled and ((d.hard and self.ego[3] > 0.3) or self.hold or bool(self.contact_latch))) or jh_gate   # [통합] jh_gate
+                 self.set_gate_estop(want_estop)
+                 if not want_estop and self.gate_estop and self.ego[3] < 0.05:
+                     self.set_gate_estop(False)
+@@ -793,7 +986,10 @@ def run_ros():
+ 
+         def pub_safety_state(self):       # [통합]
+             m = String()
+-            m.data = json.dumps(safety_state(self.sup.last, self.hold, self.jhold, self.enabled), ensure_ascii=False)
++            st = safety_state(self.sup.last, self.hold, self.jhold, self.enabled)
++            if self.contact_latch and self.enabled:
++                st = {"state": "HOLD", "reason": "CONTACT? operator check: " + self.contact_latch}
++            m.data = json.dumps(st, ensure_ascii=False)
+             self.pub_state.publish(m)
+ 
+         def pub_stat(self):
+diff --git "a/\354\260\254\354\235\2742/v5/frozen_up.sh" "b/\354\260\254\354\235\2742/v5/frozen_up.sh"
+index ca94ae2..8eefc25 100644
+--- "a/\354\260\254\354\235\2742/v5/frozen_up.sh"
++++ "b/\354\260\254\354\235\2742/v5/frozen_up.sh"
+@@ -46,9 +46,17 @@ else
+   if [ "${WORLD:-0}" = 1 ]; then   # 규민 run_frozen.sh world 와 같은 레이어
+     W=$I/logs/handoff; mkdir -p $W; LS=$W/layers_state.json; rm -f $LS
+     $PY $C/map/scripts/place_campus_layers_s66.py --layers ground,trees --repr 나 --seed 49 --ground-mesh Plane --mesh-sizes $C/map/docs/logs/s51_bench/mesh_sizes.json --xodr $XODR --trees-layout $C/map/data/layers_v414/trees_layout_s90f.csv --layout $C/map/data/layers_v417/buildings_layout_v417.csv --layout2 $C/map/data/layers_v417/buildings_layout_tier2_v417.csv --state $LS
+-    $PY $C/docs/handoff/tools/c_layers.py --file $C/map/data/layers_v414/layers_v414.json --tag v414_$TAG --skip deco_pit,deco_walk
++    $PY $C/docs/handoff/tools/c_layers.py --file $C/map/data/layers_v414/layers_v414.json --tag v414_$TAG --skip deco_pit,deco_walk$([ -n "$TOUR" ] && echo ,deco_gate)   # [sungju 12/16q] tour: gate comes with facades
+     $PY $C/docs/handoff/tools/c_layers.py --file $C/map/data/layers_v417/layers_v417_ground.json --tag v417_$TAG
+-    $PY $C/docs/handoff/tools/c_layers.py --file $C/map/data/layers_v50/layers_v50.json --layers bld50 --tag bld_$TAG
++    if [ -n "$TOUR" ]; then   # [sungju 12/16q] Gyumin presentation world (facades + decorations)
++      if [ "$TOUR" = 16 ]; then BL=bld51_base,r01_B,r02_B,r03_B,r04_B,r05_B,r06_B,r07_B,r08_B,r09_B,r10_B,r11_B,r12_B,r13_B,r14_B,r15_B,r16_B,gate_B
++      else BL=bld51_base,r01_B,r02_B,r03_A,r04_A,r05_A,r06_A,r07_B,r08_A,r09_A,r10_A,r11_A,r12_A,r13_A,r14_A,r15_A,r16_A,gate_B; fi
++      echo "[2/5] tour world TOUR=$TOUR (facades + 957 decorations)"
++      $PY $C/docs/handoff/tools/c_layers.py --file $C/map/data/layers_v51b/layers_v51b.json --layers $BL --tag bld51_$TAG
++      $PY $C/docs/handoff/tools/c_layers.py --file $C/map/data/layers_v51f/layers_v51f_extra.json --tag ext51f_$TAG
++    else
++      $PY $C/docs/handoff/tools/c_layers.py --file $C/map/data/layers_v50/layers_v50.json --layers bld50 --tag bld_$TAG
++    fi
+   fi
+ fi
+ 
+diff --git "a/\354\260\254\354\235\2742/v5/run_v5.sh" "b/\354\260\254\354\235\2742/v5/run_v5.sh"
+index a66cd8d..99d6616 100644
+--- "a/\354\260\254\354\235\2742/v5/run_v5.sh"
++++ "b/\354\260\254\354\235\2742/v5/run_v5.sh"
+@@ -11,7 +11,8 @@
+ D=$(cd "$(dirname "$0")" && pwd)
+ CT=${CT:-i1_aw}
+ PORT=${SHUTTLE_UI_PORT:-8765}
+-PASS="SHUTTLE_UI_HOST SHUTTLE_UI_PORT SHUTTLE_CARLA_DRAW SHUTTLE_VEHICLE SHUTTLE_ROUTE SHUTTLE_OPERATION SHUTTLE_IDLE_MODE
++export SHUTTLE_DIRECT_LEGS=${SHUTTLE_DIRECT_LEGS-all}   # [sungju 12/15k]
++PASS="SHUTTLE_INITIAL_KEY SHUTTLE_DIRECT_LEGS SHUTTLE_UI_HOST SHUTTLE_UI_PORT SHUTTLE_CARLA_DRAW SHUTTLE_VEHICLE SHUTTLE_ROUTE SHUTTLE_OPERATION SHUTTLE_IDLE_MODE
+       SHUTTLE_IDLE_HOME SHUTTLE_DWELL_SEC SHUTTLE_WATCHDOG SHUTTLE_UTURN_GATE SHUTTLE_STUCK_SEC SHUTTLE_STUCK_ALERT_SEC
+       SHUTTLE_UTURN_APPROACH_M SHUTTLE_UTURN_CHECK_R SHUTTLE_UTURN_CLEAR_SEC SHUTTLE_OBJECTS_TOPIC SHUTTLE_LOG_DIR
+       SHUTTLE_NO_DEST_POLICY SHUTTLE_EST_SPEED SHUTTLE_DIRECTION SHUTTLE_HOLD_VIA SHUTTLE_SAFETY_TOPIC SHUTTLE_MAP
+diff --git "a/\354\260\254\354\235\2742/v5/shuttle/core.py" "b/\354\260\254\354\235\2742/v5/shuttle/core.py"
+index 7642fb4..e5cd23f 100644
+--- "a/\354\260\254\354\235\2742/v5/shuttle/core.py"
++++ "b/\354\260\254\354\235\2742/v5/shuttle/core.py"
+@@ -20,6 +20,7 @@ v5 에서 새로 넣은 것:
+ """
+ import collections
+ import math
++import os
+ import queue
+ import threading
+ import time
+@@ -72,7 +73,11 @@ class Params:
+     # 유턴 판단
+     UTURN_GATE = True
+     UTURN_APPROACH_M = 25.0       # 유턴 들어가는 점까지 이 거리 안이면 맞은편 확인
+-    UTURN_COMMIT_M = 3.0          # 들어가는 점에 이만큼 붙으면 이미 돈다고 보고 안 세움
++    DIRECT_LEGS = "none"  # [sungju 12/15k] "all" = shortest route every leg (run_v5.sh sets it), or set of (from,to)
++    DIRECT_ON = {"3-1": ["4"], "3-2": ["4"], "3-5": ["4"], "3-6": ["4"], "6-2": ["1"], "1-4": ["2"], "6-4": ["3"], "5-4": ["3"], "2-6": ["4"], "2-5": ["4"], "2-1": ["4"]}  # [sungju 12/16m] stops kept as vias on shortest legs
++    DIRECT_XY = {"3-1": [(512.7, 770.06, 51.3)], "4-1": [(512.7, 770.06, 51.3)], "2-1": [(512.7, 770.06, 51.3)]}  # [sungju 12/16m] extra via points (road 1333, not parking road 1200)
++    UTURN_COMMIT_M = 6.0  # [sungju 12/15j] was 3.0: van front (4.7 m ahead of base) must not be in the curve
++    UTURN_COMMIT_OLD = 3.0          # 들어가는 점에 이만큼 붙으면 이미 돈다고 보고 안 세움
+     UTURN_CHECK_R = 30.0          # 유턴 가운데에서 이 반경 안 물체를 봄
+     UTURN_AREA_R = 10.0           # 이 안에 있으면 서 있는 물체도 막는다고 봄 (밖은 움직이는 것만)
+     UTURN_MOVING_SPEED = 0.5      # m/s 넘으면 움직이는 물체
+@@ -285,7 +290,12 @@ class ShuttleCore:
+ 
+     def route_points(self, key, wps):
+         """정류장 경유점 + 구간 경유점(노선 파일 via_points). 이미 지난 구간 경유점은 뺌"""
+-        return self.R.waypoints(self.seg_from, wps, key, skip=self.vp_passed)
++        pts = self.R.waypoints(self.seg_from, wps, key, skip=self.vp_passed)
++        if getattr(self.P, "DIRECT_LEGS", "none") == "all":   # [sungju 12/16l] extra via points
++            leg = (self.cur_key, key, round(self.leg_start_odo, 1))
++            pts = pts + [tuple(v) for j, v in enumerate(self.P.DIRECT_XY.get(f"{self.cur_key}-{key}", []))
++                         if leg + (j,) not in getattr(self, "xy_hit", set())]
++        return pts
+ 
+     def path_vias(self, frm, target):
+         if target == PARK:
+@@ -293,6 +303,11 @@ class ShuttleCore:
+             return [] if frm == a else self.R.stops_between(frm, a) + [a]
+         if target == frm:
+             return self.R.loop_after(frm)[:-1]
++        dl = getattr(self.P, "DIRECT_LEGS", "none")   # [sungju 12/15k]
++        if dl == "all":
++            return list(self.P.DIRECT_ON.get(f"{frm}-{target}", []))
++        if dl != "none" and (frm, target) in dl:
++            return []          # [sungju 12/15j] shortcut: goal only, Autoware shortest route
+         return self.R.stops_between(frm, target)
+ 
+     # ---------- 할 일 계산 ----------
+@@ -722,6 +737,21 @@ class ShuttleCore:
+ 
+     def tick(self):
+         now = self.now()
++        if not getattr(self, "_start_key_done", False):   # [sungju 12/16n] start stop from the real pose
++            xy = self.pose_xy()
++            if xy is not None:
++                self._start_key_done = True
++                with self.lock:
++                    free = self.state == "IDLE" and not self.in_leg and not self.requests
++                if free and not os.environ.get("SHUTTLE_INITIAL_KEY"):
++                    best = min(self.R.order, key=lambda k: math.hypot(self.R.locations[k]["goal"][0] - xy[0],
++                                                                   self.R.locations[k]["goal"][1] - xy[1]))
++                    d = math.hypot(self.R.locations[best]["goal"][0] - xy[0], self.R.locations[best]["goal"][1] - xy[1])
++                    if d <= 15.0 and best != self.cur_key:
++                        with self.lock:
++                            self.cur_key = best
++                            self.seg_from = best
++                        self.info(f"start stop from position: {self.kname(best)} ({d:.1f} m)")
+         dt = 0.0 if self.last_tick is None else min(now - self.last_tick, 2.0)
+         self.last_tick = now
+         with self.lock:
+@@ -780,6 +810,12 @@ class ShuttleCore:
+         xy = self.pose_xy()
+         if xy is None:
+             return
++        if getattr(self.P, "DIRECT_LEGS", "none") == "all" and self.goal_key:   # [sungju 12/16l]
++            if not hasattr(self, "xy_hit"):
++                self.xy_hit = set()
++            for j, (x, y, _) in enumerate(self.P.DIRECT_XY.get(f"{self.cur_key}-{self.goal_key}", [])):
++                if math.hypot(x - xy[0], y - xy[1]) <= 12.0:
++                    self.xy_hit.add((self.cur_key, self.goal_key, round(self.leg_start_odo, 1), j))
+         for i, k in enumerate(self.leg_stops):
+             if k in self.passed:
+                 continue
+@@ -983,7 +1019,12 @@ class ShuttleCore:
+             o["_key"] = key
+             rec = self.obj_still.get(key)
+             if rec is None:
+-                rec = self.obj_still[key] = {"still": 0.0, "seen": now}
++                inh = 0.0   # [sungju 12/15 re-ID] clustering gives a still object a new id -> inherit still time
++                for r0 in self.obj_still.values():
++                    if "x" in r0 and math.hypot(r0["x"] - o["x"], r0["y"] - o["y"]) < 1.5:
++                        inh = max(inh, r0["still"])
++                rec = self.obj_still[key] = {"still": inh, "seen": now}
++            rec["x"], rec["y"] = o["x"], o["y"]
+             if o.get("speed", 0.0) < self.P.UTURN_STILL_SPEED:
+                 rec["still"] += dt
+             else:
+@@ -1085,6 +1126,9 @@ class ShuttleCore:
+                 g["warned"] = True
+                 self.alert = f'{self.uname(u)} 앞에서 {P.UTURN_MAX_WAIT_SEC:.0f}초째 대기 (움직이는 물체): 원격 확인 필요'
+                 self.warn(self.alert)
++        g["seen_t"] = (g.get("seen_t", 0.0) + dt) if judged else 0.0   # [sungju 12/16o] debounce cluster flicker
++        if judged and not self.hold_on and g["seen_t"] < getattr(P, "UTURN_SEEN_SEC", 0.5):
++            judged = []
+         if judged:
+             g["clear_t"] = 0.0
+             why = ', '.join(sorted({w for _, w, _ in judged}))
+diff --git "a/\354\260\254\354\235\2742/v5/shuttle_v5.py" "b/\354\260\254\354\235\2742/v5/shuttle_v5.py"
+index 1088246..16687e3 100644
+--- "a/\354\260\254\354\235\2742/v5/shuttle_v5.py"
++++ "b/\354\260\254\354\235\2742/v5/shuttle_v5.py"
+@@ -42,6 +42,9 @@ def params_from_env():
+             kw[name] = ENV("SHUTTLE_" + name) != "0"
+     if kw.get("IDLE_HOME") in ("", "none", "None"):
+         kw["IDLE_HOME"] = None
++    if ENV("SHUTTLE_DIRECT_LEGS") is not None:   # [sungju 12/15j] e.g. "4-6,3-6" ; "" = no shortcuts
++        dv = ENV("SHUTTLE_DIRECT_LEGS").strip()   # [sungju 12/15k] all / none / "4-6,3-6"
++        kw["DIRECT_LEGS"] = dv if dv in ("all", "none") else {tuple(x.split("-")) for x in dv.split(",") if "-" in x}
+     kw["IDLE_PARK"] = load_park()
+     return Params(**kw)
+ 

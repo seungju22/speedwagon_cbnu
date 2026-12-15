@@ -1,0 +1,255 @@
+[New LWP 24753]
+[New LWP 24754]
+[New LWP 24756]
+[New LWP 24757]
+[New LWP 24758]
+[New LWP 24759]
+[New LWP 24760]
+[New LWP 24761]
+[New LWP 24762]
+[New LWP 24763]
+[New LWP 24764]
+[New LWP 24769]
+[New LWP 24770]
+[New LWP 24771]
+[New LWP 24772]
+[New LWP 24773]
+[New LWP 24953]
+[New LWP 24954]
+[New LWP 24957]
+[New LWP 25030]
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+0x00007ae65a7e42c0 in ?? () from target:/lib/x86_64-linux-gnu/libc.so.6
+
+Thread 21 (Thread 0x7ae5fe59e640 (LWP 25030) "component_conta"):
+#0  0x00007ae65a7e4117 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ae65a7e6a41 in pthread_cond_wait () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ae65a3a8e9d in ddsrt_cond_wait () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#3  0x00007ae65a3a8f65 in ddsrt_cond_waituntil () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#4  0x00007ae65a38f88d in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#5  0x00007ae65a44b74f in rmw_wait () from /proc/24365/root/opt/ros/humble/lib/librmw_cyclonedds_cpp.so
+#6  0x00007ae65a71e8d8 in rcl_wait () from /proc/24365/root/opt/ros/humble/lib/librcl.so
+#7  0x00007ae65ace18ac in rclcpp::Executor::wait_for_work(std::chrono::duration<long, std::ratio<1l, 1000000000l> >) () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#8  0x00007ae65ace4603 in rclcpp::Executor::get_next_executable(rclcpp::AnyExecutable&, std::chrono::duration<long, std::ratio<1l, 1000000000l> >) () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#9  0x00007ae65ace5b12 in rclcpp::Executor::spin_once_impl(std::chrono::duration<long, std::ratio<1l, 1000000000l> >) () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#10 0x00007ae65ad7b2c1 in ?? () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#11 0x00007ae65aa7a253 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libstdc++.so.6
+
+Thread 20 (Thread 0x7ae616ffd640 (LWP 24957) "component_conta"):
+#0  0x00007ae65a7e4117 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ae65a7e6a41 in pthread_cond_wait () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ae65a3a8e9d in ddsrt_cond_wait () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#3  0x00007ae65a3a8f65 in ddsrt_cond_waituntil () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#4  0x00007ae65a38f88d in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#5  0x00007ae65a44b74f in rmw_wait () from /proc/24365/root/opt/ros/humble/lib/librmw_cyclonedds_cpp.so
+#6  0x00007ae65a71e8d8 in rcl_wait () from /proc/24365/root/opt/ros/humble/lib/librcl.so
+#7  0x00007ae65ace18ac in rclcpp::Executor::wait_for_work(std::chrono::duration<long, std::ratio<1l, 1000000000l> >) () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#8  0x00007ae65ace4603 in rclcpp::Executor::get_next_executable(rclcpp::AnyExecutable&, std::chrono::duration<long, std::ratio<1l, 1000000000l> >) () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#9  0x00007ae65acebb61 in rclcpp::executors::SingleThreadedExecutor::spin() () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#10 0x00007ae65aa7a253 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libstdc++.so.6
+#11 0x00007ae65a7e7ac3 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+
+Thread 19 (Thread 0x7ae6177fe640 (LWP 24954) "component_conta"):
+#0  0x00007ae65a7e4117 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ae65a7e6a41 in pthread_cond_wait () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ae65a3a8e9d in ddsrt_cond_wait () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#3  0x00007ae65a3a8f65 in ddsrt_cond_waituntil () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#4  0x00007ae65a38f88d in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#5  0x00007ae65a44b74f in rmw_wait () from /proc/24365/root/opt/ros/humble/lib/librmw_cyclonedds_cpp.so
+#6  0x00007ae65a71e8d8 in rcl_wait () from /proc/24365/root/opt/ros/humble/lib/librcl.so
+#7  0x00007ae65ace18ac in rclcpp::Executor::wait_for_work(std::chrono::duration<long, std::ratio<1l, 1000000000l> >) () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#8  0x00007ae65ace4603 in rclcpp::Executor::get_next_executable(rclcpp::AnyExecutable&, std::chrono::duration<long, std::ratio<1l, 1000000000l> >) () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#9  0x00007ae65ace5b12 in rclcpp::Executor::spin_once_impl(std::chrono::duration<long, std::ratio<1l, 1000000000l> >) () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#10 0x00007ae65ad7b2c1 in ?? () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#11 0x00007ae65aa7a253 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libstdc++.so.6
+
+Thread 18 (Thread 0x7ae617fff640 (LWP 24953) "component_conta"):
+#0  0x00007ae65a7e4117 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ae65a7e6a41 in pthread_cond_wait () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ae65a3a8e9d in ddsrt_cond_wait () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#3  0x00007ae65a3a8f65 in ddsrt_cond_waituntil () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#4  0x00007ae65a38f88d in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#5  0x00007ae65a44b74f in rmw_wait () from /proc/24365/root/opt/ros/humble/lib/librmw_cyclonedds_cpp.so
+#6  0x00007ae65a71e8d8 in rcl_wait () from /proc/24365/root/opt/ros/humble/lib/librcl.so
+#7  0x00007ae65ace18ac in rclcpp::Executor::wait_for_work(std::chrono::duration<long, std::ratio<1l, 1000000000l> >) () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#8  0x00007ae65ace4603 in rclcpp::Executor::get_next_executable(rclcpp::AnyExecutable&, std::chrono::duration<long, std::ratio<1l, 1000000000l> >) () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#9  0x00007ae65ace5b12 in rclcpp::Executor::spin_once_impl(std::chrono::duration<long, std::ratio<1l, 1000000000l> >) () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#10 0x00007ae65ad7b2c1 in ?? () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#11 0x00007ae65aa7a253 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libstdc++.so.6
+
+Thread 17 (Thread 0x7ae62dffb640 (LWP 24773) "component_conta"):
+#0  0x00007ae65a7e42c0 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ae65a7eb002 in pthread_mutex_lock () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ae65aceb478 in rclcpp::executors::MultiThreadedExecutor::run(unsigned long) () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#3  0x00007ae65aa7a253 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libstdc++.so.6
+#4  0x00007ae65a7e7ac3 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#5  0x00007ae65a8798d0 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+
+Thread 16 (Thread 0x7ae62e7fc640 (LWP 24772) "component_conta"):
+#0  0x00007ae65a7e42c0 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ae65a7eb002 in pthread_mutex_lock () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ae65aceb478 in rclcpp::executors::MultiThreadedExecutor::run(unsigned long) () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#3  0x00007ae65aa7a253 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libstdc++.so.6
+#4  0x00007ae65a7e7ac3 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#5  0x00007ae65a8798d0 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+
+Thread 15 (Thread 0x7ae62effd640 (LWP 24771) "component_conta"):
+#0  0x00007ae65a7e42c0 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ae65a7eb002 in pthread_mutex_lock () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ae65aceb478 in rclcpp::executors::MultiThreadedExecutor::run(unsigned long) () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#3  0x00007ae65aa7a253 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libstdc++.so.6
+#4  0x00007ae65a7e7ac3 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#5  0x00007ae65a8798d0 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+
+Thread 14 (Thread 0x7ae62f7fe640 (LWP 24770) "component_conta"):
+#0  0x00007ae62cf70b1f in autoware::experimental::trajectory::interpolator::detail::StairstepCommonImpl<double>::compute_impl(double) const () from /proc/24365/root/opt/autoware/autoware_trajectory/lib/libautoware_trajectory.so
+#1  0x00007ae62cf6d3b0 in autoware::experimental::trajectory::Trajectory<autoware_planning_msgs::msg::PathPoint_<std::allocator<void> > >::compute(double) const () from /proc/24365/root/opt/autoware/autoware_trajectory/lib/libautoware_trajectory.so
+#2  0x00007ae62cf74423 in autoware::experimental::trajectory::Trajectory<autoware_internal_planning_msgs::msg::PathPointWithLaneId_<std::allocator<void> > >::compute(double) const () from /proc/24365/root/opt/autoware/autoware_trajectory/lib/libautoware_trajectory.so
+#3  0x00007ae62c169728 in std::_Function_handler<Eigen::Matrix<double, 2, 1, 0, 2, 1> (double const&), autoware::experimental::trajectory::crossed_with_constraint<autoware_internal_planning_msgs::msg::PathPointWithLaneId_<std::allocator<void> >, std::vector<Eigen::Matrix<double, 2, 1, 0, 2, 1>, Eigen::aligned_allocator<Eigen::Matrix<double, 2, 1, 0, 2, 1> > >, autoware::experimental::trajectory::crossed<autoware_internal_planning_msgs::msg::PathPointWithLaneId_<std::allocator<void> >, std::vector<Eigen::Matrix<double, 2, 1, 0, 2, 1>, Eigen::aligned_allocator<Eigen::Matrix<double, 2, 1, 0, 2, 1> > > >(autoware::experimental::trajectory::Trajectory<autoware_internal_planning_msgs::msg::PathPointWithLaneId_<std::allocator<void> > > const&, std::vector<Eigen::Matrix<double, 2, 1, 0, 2, 1>, Eigen::aligned_allocator<Eigen::Matrix<double, 2, 1, 0, 2, 1> > > const&)::{lambda(autoware_internal_planning_msgs::msg::PathPointWithLaneId_<std::allocator<void> > const&)#1}>(autoware::experimental::trajectory::Trajectory<autoware_internal_planning_msgs::msg::PathPointWithLaneId_<std::allocator<void> > > const&, std::vector<Eigen::Matrix<double, 2, 1, 0, 2, 1>, Eigen::aligned_allocator<Eigen::Matrix<double, 2, 1, 0, 2, 1> > > const&, autoware::experimental::trajectory::crossed<autoware_internal_planning_msgs::msg::PathPointWithLaneId_<std::allocator<void> >, std::vector<Eigen::Matrix<double, 2, 1, 0, 2, 1>, Eigen::aligned_allocator<Eigen::Matrix<double, 2, 1, 0, 2, 1> > > >(autoware::experimental::trajectory::Trajectory<autoware_internal_planning_msgs::msg::PathPointWithLaneId_<std::allocator<void> > > const&, std::vector<Eigen::Matrix<double, 2, 1, 0, 2, 1>, Eigen::aligned_allocator<Eigen::Matrix<double, 2, 1, 0, 2, 1> > > const&)::{lambda(autoware_internal_planning_msgs::msg::PathPointWithLaneId_<std::allocator<void> > const&)#1} const&)::{lambda(double const&)#1}>::_M_invoke(std::_Any_data const&, double const&) () from /proc/24365/root/opt/autoware/autoware_behavior_velocity_crosswalk_module/lib/libautoware_behavior_velocity_crosswalk_module.so
+#4  0x00007ae62cf8eacf in autoware::experimental::trajectory::detail::impl::crossed_with_constraint_impl(std::function<Eigen::Matrix<double, 2, 1, 0, 2, 1> (double const&)> const&, std::vector<double, std::allocator<double> > const&, Eigen::Matrix<double, 2, 1, 0, 2, 1> const&, Eigen::Matrix<double, 2, 1, 0, 2, 1> const&, std::function<bool (double const&)> const&) () from /proc/24365/root/opt/autoware/autoware_trajectory/lib/libautoware_trajectory.so
+#5  0x00007ae62cf8ed4e in autoware::experimental::trajectory::detail::impl::crossed_with_constraint_impl(std::function<Eigen::Matrix<double, 2, 1, 0, 2, 1> (double const&)> const&, std::vector<double, std::allocator<double> > const&, std::vector<std::pair<Eigen::Matrix<double, 2, 1, 0, 2, 1>, Eigen::Matrix<double, 2, 1, 0, 2, 1> >, std::allocator<std::pair<Eigen::Matrix<double, 2, 1, 0, 2, 1>, Eigen::Matrix<double, 2, 1, 0, 2, 1> > > > const&, std::function<bool (double const&)> const&) () from /proc/24365/root/opt/autoware/autoware_trajectory/lib/libautoware_trajectory.so
+#6  0x00007ae62c17a9ca in std::vector<double, std::allocator<double> > autoware::experimental::trajectory::crossed_with_constraint<autoware_internal_planning_msgs::msg::PathPointWithLaneId_<std::allocator<void> >, std::vector<Eigen::Matrix<double, 2, 1, 0, 2, 1>, Eigen::aligned_allocator<Eigen::Matrix<double, 2, 1, 0, 2, 1> > >, autoware::experimental::trajectory::crossed<autoware_internal_planning_msgs::msg::PathPointWithLaneId_<std::allocator<void> >, std::vector<Eigen::Matrix<double, 2, 1, 0, 2, 1>, Eigen::aligned_allocator<Eigen::Matrix<double, 2, 1, 0, 2, 1> > > >(autoware::experimental::trajectory::Trajectory<autoware_internal_planning_msgs::msg::PathPointWithLaneId_<std::allocator<void> > > const&, std::vector<Eigen::Matrix<double, 2, 1, 0, 2, 1>, Eigen::aligned_allocator<Eigen::Matrix<double, 2, 1, 0, 2, 1> > > const&)::{lambda(autoware_internal_planning_msgs::msg::PathPointWithLaneId_<std::allocator<void> > const&)#1}>(autoware::experimental::trajectory::Trajectory<autoware_internal_planning_msgs::msg::PathPointWithLaneId_<std::allocator<void> > > const&, std::vector<Eigen::Matrix<double, 2, 1, 0, 2, 1>, Eigen::aligned_allocator<Eigen::Matrix<double, 2, 1, 0, 2, 1> > > const&, autoware::experimental::trajectory::crossed<autoware_internal_planning_msgs::msg::PathPointWithLaneId_<std::allocator<void> >, std::vector<Eigen::Matrix<double, 2, 1, 0, 2, 1>, Eigen::aligned_allocator<Eigen::Matrix<double, 2, 1, 0, 2, 1> > > >(autoware::experimental::trajectory::Trajectory<autoware_internal_planning_msgs::msg::PathPointWithLaneId_<std::allocator<void> > > const&, std::vector<Eigen::Matrix<double, 2, 1, 0, 2, 1>, Eigen::aligned_allocator<Eigen::Matrix<double, 2, 1, 0, 2, 1> > > const&)::{lambda(autoware_internal_planning_msgs::msg::PathPointWithLaneId_<std::allocator<void> > const&)#1} const&) () from /proc/24365/root/opt/autoware/autoware_behavior_velocity_crosswalk_module/lib/libautoware_behavior_velocity_crosswalk_module.so
+#7  0x00007ae62c13c01d in ?? () from /proc/24365/root/opt/autoware/autoware_behavior_velocity_crosswalk_module/lib/libautoware_behavior_velocity_crosswalk_module.so
+#8  0x00007ae62c13c1d6 in autoware::behavior_velocity_planner::experimental::CrosswalkModule::findEgoPassageDirectionAlongPath(autoware::experimental::trajectory::Trajectory<autoware_internal_planning_msgs::msg::PathPointWithLaneId_<std::allocator<void> > > const&) const () from /proc/24365/root/opt/autoware/autoware_behavior_velocity_crosswalk_module/lib/libautoware_behavior_velocity_crosswalk_module.so
+#9  0x00007ae62c164594 in autoware::behavior_velocity_planner::experimental::CrosswalkModule::updateObjectState(double, autoware::experimental::trajectory::Trajectory<autoware_internal_planning_msgs::msg::PathPointWithLaneId_<std::allocator<void> > > const&, std::pair<double, double> const&, boost::geometry::model::polygon<autoware_utils_geometry::Point2d, true, true, std::vector, std::vector, std::allocator, std::allocator> const&, autoware::behavior_velocity_planner::PlannerData const&) () from /proc/24365/root/opt/autoware/autoware_behavior_velocity_crosswalk_module/lib/libautoware_behavior_velocity_crosswalk_module.so
+#10 0x00007ae62c165490 in autoware::behavior_velocity_planner::experimental::CrosswalkModule::checkStopForCrosswalkUsers(autoware::experimental::trajectory::Trajectory<autoware_internal_planning_msgs::msg::PathPointWithLaneId_<std::allocator<void> > > const&, geometry_msgs::msg::Point_<std::allocator<void> > const&, geometry_msgs::msg::Point_<std::allocator<void> > const&, std::optional<geometry_msgs::msg::Pose_<std::allocator<void> > > const&, autoware::behavior_velocity_planner::PlannerData const&) () from /proc/24365/root/opt/autoware/autoware_behavior_velocity_crosswalk_module/lib/libautoware_behavior_velocity_crosswalk_module.so
+#11 0x00007ae62c1661c8 in autoware::behavior_velocity_planner::experimental::CrosswalkModule::modifyPathVelocity(autoware::experimental::trajectory::Trajectory<autoware_internal_planning_msgs::msg::PathPointWithLaneId_<std::allocator<void> > >&, std::vector<geometry_msgs::msg::Point_<std::allocator<void> >, std::allocator<geometry_msgs::msg::Point_<std::allocator<void> > > > const&, std::vector<geometry_msgs::msg::Point_<std::allocator<void> >, std::allocator<geometry_msgs::msg::Point_<std::allocator<void> > > > const&, autoware::behavior_velocity_planner::PlannerData const&) () from /proc/24365/root/opt/autoware/autoware_behavior_velocity_crosswalk_module/lib/libautoware_behavior_velocity_crosswalk_module.so
+
+Thread 13 (Thread 0x7ae62ffff640 (LWP 24769) "component_conta"):
+#0  0x00007ae65a7e4117 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ae65a7e6e9b in pthread_cond_timedwait () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ae65a3a8f29 in ddsrt_cond_waituntil () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#3  0x00007ae65a38f88d in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#4  0x00007ae65a44b74f in rmw_wait () from /proc/24365/root/opt/ros/humble/lib/librmw_cyclonedds_cpp.so
+#5  0x00007ae65a71e8d8 in rcl_wait () from /proc/24365/root/opt/ros/humble/lib/librcl.so
+#6  0x00007ae65ace18ac in rclcpp::Executor::wait_for_work(std::chrono::duration<long, std::ratio<1l, 1000000000l> >) () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#7  0x00007ae65ace4603 in rclcpp::Executor::get_next_executable(rclcpp::AnyExecutable&, std::chrono::duration<long, std::ratio<1l, 1000000000l> >) () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#8  0x00007ae65aceb512 in rclcpp::executors::MultiThreadedExecutor::run(unsigned long) () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#9  0x00007ae65aa7a253 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libstdc++.so.6
+#10 0x00007ae65a7e7ac3 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#11 0x00007ae65a8798d0 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+
+Thread 12 (Thread 0x7ae654913640 (LWP 24764) "component_conta"):
+#0  0x00007ae65a7e4117 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ae65a7e6a41 in pthread_cond_wait () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ae65a3a8e9d in ddsrt_cond_wait () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#3  0x00007ae65a3a8f65 in ddsrt_cond_waituntil () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#4  0x00007ae65a38f88d in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#5  0x00007ae65a44b74f in rmw_wait () from /proc/24365/root/opt/ros/humble/lib/librmw_cyclonedds_cpp.so
+#6  0x00007ae65a71e8d8 in rcl_wait () from /proc/24365/root/opt/ros/humble/lib/librcl.so
+#7  0x00007ae65ace18ac in rclcpp::Executor::wait_for_work(std::chrono::duration<long, std::ratio<1l, 1000000000l> >) () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#8  0x00007ae65ace4603 in rclcpp::Executor::get_next_executable(rclcpp::AnyExecutable&, std::chrono::duration<long, std::ratio<1l, 1000000000l> >) () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#9  0x00007ae65ace5b12 in rclcpp::Executor::spin_once_impl(std::chrono::duration<long, std::ratio<1l, 1000000000l> >) () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#10 0x00007ae65ad7b2c1 in ?? () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#11 0x00007ae65aa7a253 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libstdc++.so.6
+
+Thread 11 (Thread 0x7ae65512d640 (LWP 24763) "component_conta"):
+#0  0x00007ae65a7e4117 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ae65a7e6a41 in pthread_cond_wait () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ae65a3a8e9d in ddsrt_cond_wait () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#3  0x00007ae65a3a8f65 in ddsrt_cond_waituntil () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#4  0x00007ae65a38f88d in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#5  0x00007ae65a43bd2e in ?? () from /proc/24365/root/opt/ros/humble/lib/librmw_cyclonedds_cpp.so
+#6  0x00007ae65aa7a253 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libstdc++.so.6
+#7  0x00007ae65a7e7ac3 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#8  0x00007ae65a8798d0 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+
+Thread 10 (Thread 0x7ae65592e640 (LWP 24762) "recvUC"):
+#0  0x00007ae65a87a8bf in recvmsg () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ae65a3a528d in ddsrt_recvmsg () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#2  0x00007ae65a2fc511 in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#3  0x00007ae65a36183e in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#4  0x00007ae65a361abd in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#5  0x00007ae65a35d675 in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#6  0x00007ae65a3a921c in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#7  0x00007ae65a7e7ac3 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#8  0x00007ae65a8798d0 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+
+Thread 9 (Thread 0x7ae656230640 (LWP 24761) "recvMC"):
+#0  0x00007ae65a87a8bf in recvmsg () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ae65a3a528d in ddsrt_recvmsg () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#2  0x00007ae65a2fc511 in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#3  0x00007ae65a36183e in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#4  0x00007ae65a361abd in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#5  0x00007ae65a35d675 in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#6  0x00007ae65a3a921c in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#7  0x00007ae65a7e7ac3 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#8  0x00007ae65a8798d0 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+
+Thread 8 (Thread 0x7ae656b32640 (LWP 24760) "recv"):
+#0  0x00007ae65a86e6bd in select () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ae65a3a5494 in ddsrt_select () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#2  0x00007ae65a361cca in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#3  0x00007ae65a35d675 in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#4  0x00007ae65a3a921c in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#5  0x00007ae65a7e7ac3 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#6  0x00007ae65a8798d0 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+
+Thread 7 (Thread 0x7ae657434640 (LWP 24759) "tev"):
+#0  0x00007ae65a7e4117 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ae65a7e6e9b in pthread_cond_timedwait () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ae65a3a8f29 in ddsrt_cond_waituntil () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#3  0x00007ae65a36ac98 in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#4  0x00007ae65a35d675 in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#5  0x00007ae65a3a921c in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#6  0x00007ae65a7e7ac3 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#7  0x00007ae65a8798d0 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+
+Thread 6 (Thread 0x7ae657c35640 (LWP 24758) "dq.user"):
+#0  0x00007ae65a7e4117 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ae65a7e6a41 in pthread_cond_wait () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ae65a3a8e9d in ddsrt_cond_wait () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#3  0x00007ae65a35942c in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#4  0x00007ae65a35d675 in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#5  0x00007ae65a3a921c in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#6  0x00007ae65a7e7ac3 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#7  0x00007ae65a8798d0 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+
+Thread 5 (Thread 0x7ae658436640 (LWP 24757) "dq.builtins"):
+#0  0x00007ae65a7e4117 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ae65a7e6a41 in pthread_cond_wait () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ae65a3a8e9d in ddsrt_cond_wait () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#3  0x00007ae65a35942c in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#4  0x00007ae65a35d675 in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#5  0x00007ae65a3a921c in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#6  0x00007ae65a7e7ac3 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#7  0x00007ae65a8798d0 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+
+Thread 4 (Thread 0x7ae658c37640 (LWP 24756) "gc"):
+#0  0x00007ae65a7e4117 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ae65a7e6e9b in pthread_cond_timedwait () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ae65a3a8f29 in ddsrt_cond_waituntil () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#3  0x00007ae65a34c3b3 in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#4  0x00007ae65a35d675 in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#5  0x00007ae65a3a921c in ?? () from /proc/24365/root/opt/ros/humble/lib/x86_64-linux-gnu/libddsc.so.0
+#6  0x00007ae65a7e7ac3 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#7  0x00007ae65a8798d0 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+
+Thread 3 (Thread 0x7ae659438640 (LWP 24754) "component_conta"):
+#0  0x00007ae65a7e4117 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ae65a7efc78 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ae65ad5b742 in rclcpp::SignalHandler::wait_for_signal() () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#3  0x00007ae65ad5c4de in rclcpp::SignalHandler::deferred_signal_handler() () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#4  0x00007ae65aa7a253 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libstdc++.so.6
+#5  0x00007ae65a7e7ac3 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#6  0x00007ae65a8798d0 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+
+Thread 2 (Thread 0x7ae659c39640 (LWP 24753) "component_conta"):
+#0  0x00007ae65a7e4117 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ae65a7e72dd in pthread_cond_clockwait () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ae65a527839 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libspdlog.so.1
+#3  0x00007ae65aa7a253 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libstdc++.so.6
+#4  0x00007ae65a7e7ac3 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#5  0x00007ae65a8798d0 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+
+Thread 1 (Thread 0x7ae65a494f40 (LWP 24365) "component_conta"):
+#0  0x00007ae65a7e42c0 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#1  0x00007ae65a7eb002 in pthread_mutex_lock () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#2  0x00007ae65aceb478 in rclcpp::executors::MultiThreadedExecutor::run(unsigned long) () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#3  0x00007ae65aceb975 in rclcpp::executors::MultiThreadedExecutor::spin() () from /proc/24365/root/opt/ros/humble/lib/librclcpp.so
+#4  0x00005b17fb8996b1 in ?? ()
+#5  0x00007ae65a77cd90 in ?? () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#6  0x00007ae65a77ce40 in __libc_start_main () from /proc/24365/root/lib/x86_64-linux-gnu/libc.so.6
+#7  0x00005b17fb899975 in ?? ()
+[Inferior 1 (process 24365) detached]
