@@ -1,5 +1,7 @@
 # 인지 시나리오 목록·통과 기준·실행 결과(11/16 목록, 11/17·11/18 실행)
 
+11/28 첫 묶음 판. 12/9 판은 규민/handoff4/update_1209/docs/perception_scenarios.md(12/15 더함).
+
 이 문서는 perception/scenarios/scn_doc.py가 정의 파일(perception/scenarios/scenarios_v1.json)과 검사 결과(data/check_v1.json)에서 만듦. 손으로 고치지 않음. 고칠 때는 정의 파일을 고치고 scn_check.py -> scn_doc.py를 다시 돌림.
 
 ## 왜 이렇게 했나

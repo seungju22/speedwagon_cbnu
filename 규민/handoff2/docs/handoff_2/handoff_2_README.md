@@ -1,5 +1,7 @@
 # 인계 2: 캠퍼스 한 구간을 Autoware로 달려 보기
 
+지난 판(10/23). 최종 판은 규민/handoff4/docs/handoff/README.md.
+
 v3.1 동결 지도에서 셔틀 한 구간을 Autoware 1.9.0으로 자율주행시키는 데까지의 순서임.
 측위와 객체 인식은 CARLA 정답 값을 씀. LiDAR 클러스터링은 이 순서에 없음.
 
