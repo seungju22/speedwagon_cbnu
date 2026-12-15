@@ -1,0 +1,1 @@
+{"_note": "11/15 4a 결정: RGB 카메라 노출 -1.25(Linux 기본 +0.75), bloom 0·lens flare 0(디버그 선 노면 표시가 빛을 안 받는 밝은 색이라 bloom 이 화면을 하얗게 번지게 함, shots/cmp_after2_*). 근거 integration/logs/s89/carla/shots/pp_sheet*.png, 사진 08 아스팔트 칸 밝기 72 대 CARLA 기본 229 -> 157", "exposure_compensation": -1.25, "bloom_intensity": 0.0, "lens_flare_intensity": 0.0}

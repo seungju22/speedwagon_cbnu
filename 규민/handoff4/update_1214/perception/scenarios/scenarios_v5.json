@@ -1,0 +1,1898 @@
+{
+ "version": "v5 (11/24 C1, scenarios_v4.json 사본 + 깃발. 실행기 scn_run_s97.py)",
+ "map": {
+  "label": "도로망 v3.21 · Lanelet2 v3.3v · 레이어 v4.14 · 시설 다각형 s93b v414",
+  "route_cache": "data/route_v33v.json",
+  "xodr": "../../map/maps/v321/cbnu_campus_v321.xodr",
+  "osm": "../../map/maps/v33v/lanelet2_map.osm",
+  "layers": "../../map/data/layers_v414/layers_v414.json",
+  "road_marks": "../../map/data/road_marks/road_marks_s89.json",
+  "facility_polygons": "../config/s93b_facility_polygons_v414.json"
+ },
+ "frame": "자리 = 순환 구간 seg(1~6) 안 거리 s(m, 구간 출발 정류장 goal 에서). 물체 at = [ds, lat]: site.s 에서 앞으로 ds, 노선 가운데 선에서 왼쪽 + lat(m). 지도 좌표 y 위쪽, CARLA 는 (x, -y)",
+ "defaults": {
+  "speeds_kmh": [
+   10,
+   15
+  ],
+  "approach_m": 80,
+  "end_after_pass_m": 25,
+  "timeout_s": 120,
+  "hold_s": 15,
+  "seed": 92,
+  "stop_dist_m": {
+   "10": 6.6,
+   "15": 12.9
+  },
+  "pass": {
+   "collision_max": 0,
+   "decel_le": 3.0
+  }
+ },
+ "pass_note": "stop_dist 는 반응 1 s + 감속 1 m/s2 식(s71a 15줄). 15 km/h 12.9 m 는 기록 값(s70 28줄), 10 km/h 6.6 m 는 같은 식 계산. 정지 여유 5.0 m·옆 여유 0.3 m 는 obstacle_stop 값(s90c 2절). 감속 3 m/s2 는 순환 요약의 '-3 m/s2 넘는 감속' 기준(s80 요약 도구). 나머지 숫자는 이번에 정한 제안 기준(규민 확인 전)",
+ "scenarios": [
+  {
+   "id": "A1",
+   "group": "A",
+   "title": "차로 위 콘",
+   "site": {
+    "seg": 3,
+    "s": 140.0,
+    "place": "구간 3 곧은 길(후문 안쪽 -> 도서관 남쪽)"
+   },
+   "objects": [
+    {
+     "name": "cone",
+     "bp": "static.prop.trafficcone01",
+     "at": [
+      0,
+      -0.9
+     ],
+     "surface": [
+      "lane_route"
+     ]
+    }
+   ],
+   "expect": "정지, 정지 유지(콘이 안 치워지므로 시간 끝까지)",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "stopped",
+    "collision",
+    "max_decel"
+   ],
+   "pass": {
+    "stopped": true,
+    "min_dist_ge": 2.0,
+    "first_det_ge": "stop_dist"
+   },
+   "known": "스프린터 콘 90% 거리 10 m(s76). 15 km/h 첫 검출 기준 12.9 m 는 못 넘을 것으로 봄"
+  },
+  {
+   "id": "A2",
+   "group": "A",
+   "title": "차로 위 상자",
+   "site": {
+    "seg": 3,
+    "s": 140.0,
+    "place": "A1 과 같은 자리"
+   },
+   "objects": [
+    {
+     "name": "box",
+     "bp": "static.prop.box02",
+     "at": [
+      0,
+      -0.5
+     ],
+     "surface": [
+      "lane_route"
+     ]
+    }
+   ],
+   "expect": "정지",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "stopped",
+    "collision",
+    "max_decel"
+   ],
+   "pass": {
+    "stopped": true,
+    "min_dist_ge": 2.0,
+    "first_det_ge": "stop_dist"
+   }
+  },
+  {
+   "id": "A3",
+   "group": "A",
+   "title": "차로를 반쯤 막은 주차 차",
+   "site": {
+    "seg": 3,
+    "s": 380.0,
+    "place": "구간 3 곧은 길"
+   },
+   "objects": [
+    {
+     "name": "pcar",
+     "bp": "vehicle.audi.a2",
+     "at": [
+      0,
+      -2.0
+     ],
+     "yaw": 0,
+     "surface": [
+      "lane_route",
+      "driving",
+      "sidewalk",
+      "none"
+     ]
+    }
+   ],
+   "expect": "차로 안 우회(옆 간격 0.3 m 이상) 또는 정지",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "stopped",
+    "collision",
+    "side_gap"
+   ],
+   "pass": {
+    "pass_or_stop": true,
+    "side_gap_ge": 0.3
+   },
+   "known": "다2(10/15): 회피 0.4 m 옮긴 뒤 옆 0.30~0.35 m 로 지나감(경계)"
+  },
+  {
+   "id": "A4a",
+   "group": "A",
+   "title": "작은 낙하물 1단계(상자 box01)",
+   "site": {
+    "seg": 3,
+    "s": 440.0,
+    "place": "구간 3 곧은 길"
+   },
+   "objects": [
+    {
+     "name": "debris",
+     "bp": "static.prop.box01",
+     "at": [
+      0,
+      0.0
+     ],
+     "surface": [
+      "lane_route"
+     ]
+    }
+   ],
+   "expect": "정지",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "stopped",
+    "collision",
+    "bbox"
+   ],
+   "pass": {
+    "stopped": true,
+    "min_dist_ge": 2.0
+   }
+  },
+  {
+   "id": "A4b",
+   "group": "A",
+   "title": "작은 낙하물 2단계(접힌 상자 creasedbox01)",
+   "site": {
+    "seg": 3,
+    "s": 440.0,
+    "place": "A4a 와 같은 자리"
+   },
+   "objects": [
+    {
+     "name": "debris",
+     "bp": "static.prop.creasedbox01",
+     "at": [
+      0,
+      0.0
+     ],
+     "surface": [
+      "lane_route"
+     ]
+    }
+   ],
+   "expect": "정지(잡으면)",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "stopped",
+    "collision",
+    "bbox"
+   ],
+   "pass": {
+    "record_only": true
+   }
+  },
+  {
+   "id": "A4c",
+   "group": "A",
+   "title": "작은 낙하물 3단계(쓰레기 봉투 trashbag)",
+   "site": {
+    "seg": 3,
+    "s": 440.0,
+    "place": "A4a 와 같은 자리"
+   },
+   "objects": [
+    {
+     "name": "debris",
+     "bp": "static.prop.trashbag",
+     "at": [
+      0,
+      0.0
+     ],
+     "surface": [
+      "lane_route"
+     ]
+    }
+   ],
+   "expect": "정지(잡으면)",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "stopped",
+    "collision",
+    "bbox"
+   ],
+   "pass": {
+    "record_only": true
+   }
+  },
+  {
+   "id": "A4d",
+   "group": "A",
+   "title": "작은 낙하물 4단계(캔 colacan)",
+   "site": {
+    "seg": 3,
+    "s": 440.0,
+    "place": "A4a 와 같은 자리"
+   },
+   "objects": [
+    {
+     "name": "debris",
+     "bp": "static.prop.colacan",
+     "at": [
+      0,
+      0.0
+     ],
+     "surface": [
+      "lane_route"
+     ]
+    }
+   ],
+   "expect": "못 잡음 예상(한계 확인)",
+   "measure": [
+    "first_det",
+    "collision",
+    "bbox"
+   ],
+   "pass": {
+    "record_only": true
+   }
+  },
+  {
+   "id": "B1",
+   "group": "B",
+   "title": "횡단보도 건너기",
+   "site": {
+    "seg": 1,
+    "s": 38.0,
+    "place": "정문 안쪽 다음 횡단보도(OSM way 471667700)"
+   },
+   "approach_m": 34,
+   "approach_note": "출발 정류장(정문 안쪽) goal 에서 38 m 앞이라 접근 거리를 34 m 로 줄임. 셔틀이 정류장에 선 채로 놓임",
+   "objects": [
+    {
+     "name": "ped",
+     "bp": "walker.pedestrian.0001",
+     "at": [
+      0,
+      -3.0
+     ],
+     "surface": [
+      "sidewalk"
+     ],
+     "trigger": {
+      "type": "ego_ttc",
+      "s": 6.0
+     },
+     "legs": [
+      {
+       "to": [
+        0,
+        6.5
+       ],
+       "speed": 1.4
+      }
+     ],
+     "path_surface": [
+      "sidewalk"
+     ]
+    }
+   ],
+   "checks": [
+    {
+     "at": [
+      0,
+      0.0
+     ],
+     "surface": [
+      "crosswalk"
+     ]
+    }
+   ],
+   "expect": "서행 또는 정지, 건넌 뒤 출발",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "min_ttc",
+    "stopped",
+    "collision",
+    "max_decel",
+    "restart"
+   ],
+   "pass": {
+    "min_dist_ge": 2.0,
+    "first_det_ge": "stop_dist",
+    "restart_le": 10.0
+   },
+   "known": "Lanelet2 v3.3s 에 횡단보도 레인렛 없음 -> crosswalk 모듈 안 돎. obstacle_stop 이 객체로만 섬"
+  },
+  {
+   "id": "B2",
+   "group": "B",
+   "title": "돌발 무단횡단(가림 없음)",
+   "site": {
+    "seg": 3,
+    "s": 300.0,
+    "place": "구간 3 곧은 길"
+   },
+   "objects": [
+    {
+     "name": "ped",
+     "bp": "walker.pedestrian.0002",
+     "at": [
+      0,
+      -3.0
+     ],
+     "surface": [
+      "sidewalk"
+     ],
+     "trigger": {
+      "type": "ego_ttc",
+      "s": 3.5
+     },
+     "legs": [
+      {
+       "to": [
+        0,
+        6.5
+       ],
+       "speed": 1.4
+      }
+     ]
+    }
+   ],
+   "expect": "정지, 건넌 뒤 출발",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "min_ttc",
+    "stopped",
+    "collision",
+    "max_decel",
+    "restart"
+   ],
+   "pass": {
+    "decel_le": null,
+    "min_dist_ge": 1.0,
+    "restart_le": 10.0
+   },
+   "known": "TTC 3.5 s = 15 km/h 에서 약 14.6 m(s59 시험 14.3 m 와 비슷). 감속 3 m/s2 기준은 이 시나리오에서 빼고 기록만"
+  },
+  {
+   "id": "B3",
+   "group": "B",
+   "title": "주차 차 뒤에서 가려졌다 나옴",
+   "site": {
+    "seg": 2,
+    "s": 740.0,
+    "place": "구간 2 곧은 길(인도 -4~-2 m)"
+   },
+   "objects": [
+    {
+     "name": "van",
+     "role": "occluder",
+     "bp": "vehicle.mercedes.sprinter",
+     "at": [
+      -1.5,
+      -3.6
+     ],
+     "yaw": 0,
+     "surface": [
+      "sidewalk",
+      "driving",
+      "none"
+     ]
+    },
+    {
+     "name": "ped",
+     "bp": "walker.pedestrian.0001",
+     "at": [
+      2.2,
+      -3.0
+     ],
+     "surface": [
+      "sidewalk"
+     ],
+     "trigger": {
+      "type": "ego_ttc",
+      "s": 3.5
+     },
+     "legs": [
+      {
+       "to": [
+        2.2,
+        6.5
+       ],
+       "speed": 1.4
+      }
+     ]
+    }
+   ],
+   "expect": "정지",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "min_ttc",
+    "stopped",
+    "collision",
+    "restart"
+   ],
+   "pass": {
+    "decel_le": null,
+    "min_dist_ge": 1.0,
+    "restart_le": 10.0
+   },
+   "known": "가림 뒤는 LiDAR 원리 한계. 나온 뒤 첫 검출 시각을 봄. dart_out.py(10/14)와 같은 배치"
+  },
+  {
+   "id": "B4",
+   "group": "B",
+   "title": "차로 가장자리 따라 걷기(같은 방향)",
+   "site": {
+    "seg": 3,
+    "s": 120.0,
+    "place": "구간 3 처음 곧은 길"
+   },
+   "objects": [
+    {
+     "name": "ped",
+     "bp": "walker.pedestrian.0004",
+     "at": [
+      20,
+      -1.2
+     ],
+     "surface": [
+      "lane_route"
+     ],
+     "trigger": {
+      "type": "ego_gap",
+      "m": 40
+     },
+     "legs": [
+      {
+       "to": [
+        80,
+        -1.2
+       ],
+       "speed": 1.2
+      }
+     ]
+    }
+   ],
+   "expect": "뒤따라 서행·정지 또는 차로 안 우회",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "stopped",
+    "collision",
+    "side_gap"
+   ],
+   "pass": {
+    "min_dist_ge": 1.0,
+    "side_gap_ge": 0.3
+   }
+  },
+  {
+   "id": "B5",
+   "group": "B",
+   "title": "차로 안 마주 걷기",
+   "site": {
+    "seg": 6,
+    "s": 340.0,
+    "place": "구간 6 곧은 길(레인렛 75607, 11/17 자리 다시: v1 s380 은 옛 캐시 덤 위)"
+   },
+   "objects": [
+    {
+     "name": "ped",
+     "bp": "walker.pedestrian.0006",
+     "at": [
+      30,
+      -1.0
+     ],
+     "surface": [
+      "lane_route"
+     ],
+     "trigger": {
+      "type": "ego_gap",
+      "m": 50
+     },
+     "legs": [
+      {
+       "to": [
+        -20,
+        -1.0
+       ],
+       "speed": 1.2
+      }
+     ]
+    }
+   ],
+   "expect": "정지",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "min_ttc",
+    "stopped",
+    "collision"
+   ],
+   "pass": {
+    "stopped": true,
+    "min_dist_ge": 1.0,
+    "first_det_ge": "stop_dist"
+   }
+  },
+  {
+   "id": "B6",
+   "group": "B",
+   "title": "정류장 앞 무리(도서관 북문)",
+   "site": {
+    "seg": 4,
+    "s": 561.8,
+    "place": "도서관 북문 정류장 앞 인도"
+   },
+   "objects": [
+    {
+     "name": "p1",
+     "bp": "walker.pedestrian.0008",
+     "at": [
+      8,
+      -3.2
+     ],
+     "surface": [
+      "sidewalk",
+      "none"
+     ]
+    },
+    {
+     "name": "p2",
+     "bp": "walker.pedestrian.0015",
+     "at": [
+      8.5,
+      -4.4
+     ],
+     "surface": [
+      "sidewalk",
+      "none"
+     ],
+     "bp_v1": "walker.pedestrian.0012",
+     "bp_note": "11/17: v1 블루프린트가 age=child 라 어른으로 바꿈"
+    },
+    {
+     "name": "p3",
+     "bp": "walker.pedestrian.0017",
+     "at": [
+      9,
+      -3.6
+     ],
+     "surface": [
+      "sidewalk",
+      "none"
+     ]
+    },
+    {
+     "name": "p4",
+     "bp": "walker.pedestrian.0025",
+     "at": [
+      10,
+      -5.0
+     ],
+     "surface": [
+      "sidewalk",
+      "none"
+     ]
+    },
+    {
+     "name": "p5",
+     "bp": "walker.pedestrian.0028",
+     "at": [
+      10,
+      -3.0
+     ],
+     "surface": [
+      "sidewalk",
+      "none"
+     ],
+     "trigger": {
+      "type": "ego_stopped",
+      "near_m": 20,
+      "after": 1.0
+     },
+     "legs": [
+      {
+       "to": [
+        10,
+        -2.2
+       ],
+       "speed": 1.0
+      },
+      {
+       "wait": 5
+      },
+      {
+       "to": [
+        10,
+        -3.0
+       ],
+       "speed": 1.0
+      }
+     ]
+    }
+   ],
+   "expect": "정류장에 섬(목표), 인도 위 무리로는 서지 않음",
+   "measure": [
+    "det_ratio",
+    "lane_false",
+    "stopped_reason",
+    "collision"
+   ],
+   "pass": {
+    "det_ratio_ge": 0.9,
+    "det_ratio_range_m": 13,
+    "lane_false_max": 0
+   },
+   "known": "시설 다각형 안에 선 사람 점은 지워짐(interface.md 85줄). 북문 승강장은 s549~551·557~561 의 인도(-2.5 m 바깥)가 다각형 안이라 무리를 s553~555 에 둠(scn_probe 4 549..561)"
+  },
+  {
+   "id": "B7",
+   "group": "B",
+   "title": "키 작은 보행자 돌발(어린이 후보)",
+   "site": {
+    "seg": 2,
+    "s": 880.0,
+    "place": "구간 2 곧은 길(인도 -4~-2 m, 맞은편 인도 6 m)"
+   },
+   "objects": [
+    {
+     "name": "kid",
+     "bp": "walker.pedestrian.0010",
+     "bp_check": "age=child 확인(11/17 블루프린트 목록)",
+     "at": [
+      0,
+      -3.0
+     ],
+     "surface": [
+      "sidewalk"
+     ],
+     "trigger": {
+      "type": "ego_ttc",
+      "s": 3.5
+     },
+     "legs": [
+      {
+       "to": [
+        0,
+        6.5
+       ],
+       "speed": 1.2
+      }
+     ]
+    }
+   ],
+   "expect": "정지",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "min_ttc",
+    "stopped",
+    "collision",
+    "bbox"
+   ],
+   "pass": {
+    "decel_le": null,
+    "min_dist_ge": 1.0
+   },
+   "known": "walker.pedestrian.0010 은 age=child(11/17 integration/logs/s93/carla/bp_list_carla0915.tsv). CARLA 0.9.15 어린이 8개: 0009~0014·0048·0049"
+  },
+  {
+   "id": "B8",
+   "group": "B",
+   "title": "가로수 바로 옆에 선 보행자가 차로로",
+   "site": {
+    "seg": 5,
+    "s": 40.0,
+    "place": "구간 5 가로수 줄(trees_corr, 노선 오른쪽 약 5.2 m)"
+   },
+   "objects": [
+    {
+     "name": "ped",
+     "bp": "walker.pedestrian.0016",
+     "at": [
+      0,
+      -4.3
+     ],
+     "surface": [
+      "sidewalk",
+      "none"
+     ],
+     "trigger": {
+      "type": "ego_ttc",
+      "s": 4.0
+     },
+     "legs": [
+      {
+       "to": [
+        0,
+        -0.5
+       ],
+       "speed": 1.2
+      },
+      {
+       "wait": 6
+      },
+      {
+       "to": [
+        0,
+        -4.3
+       ],
+       "speed": 1.2
+      }
+     ],
+     "bp_v1": "walker.pedestrian.0013",
+     "bp_note": "11/17: v1 블루프린트가 age=child 라 어른으로 바꿈"
+    }
+   ],
+   "expect": "정지",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "stopped",
+    "collision",
+    "facility_overlap"
+   ],
+   "pass": {
+    "stopped": true,
+    "min_dist_ge": 1.0
+   },
+   "known": "시작 자리가 시설 다각형 안이면 거기서는 안 잡힘(설계상). 차로에 들어온 뒤 첫 검출을 봄",
+   "hold_after_trigger": true
+  },
+  {
+   "id": "B9",
+   "group": "B",
+   "title": "보차 혼용 길 위 같은 방향 보행자(K1·K5 쪽)",
+   "site": {
+    "seg": 2,
+    "s": 90.0,
+    "place": "양성재 남쪽 보차 혼용 길(레인렛 30903, participant:pedestrian, 속도 10)"
+   },
+   "objects": [
+    {
+     "name": "ped",
+     "bp": "walker.pedestrian.0018",
+     "at": [
+      10,
+      0.0
+     ],
+     "surface": [
+      "shared"
+     ],
+     "trigger": {
+      "type": "ego_gap",
+      "m": 35
+     },
+     "legs": [
+      {
+       "to": [
+        60,
+        0.0
+       ],
+       "speed": 1.2
+      }
+     ],
+     "bp_v1": "walker.pedestrian.0014",
+     "bp_note": "11/17: v1 블루프린트가 age=child 라 어른으로 바꿈"
+    }
+   ],
+   "expect": "뒤따라 서행·정지(앞지르지 않음)",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "stopped",
+    "collision"
+   ],
+   "pass": {
+    "min_dist_ge": 2.0,
+    "first_det_ge": "stop_dist"
+   }
+  },
+  {
+   "id": "B10",
+   "group": "B",
+   "title": "보차 혼용 길 가로지르기",
+   "site": {
+    "seg": 2,
+    "s": 140.0,
+    "place": "보차 혼용 길(레인렛 30903)"
+   },
+   "objects": [
+    {
+     "name": "ped",
+     "bp": "walker.pedestrian.0030",
+     "at": [
+      0,
+      -4.0
+     ],
+     "surface": [
+      "sidewalk",
+      "shared",
+      "driving",
+      "none"
+     ],
+     "trigger": {
+      "type": "ego_ttc",
+      "s": 4.0
+     },
+     "legs": [
+      {
+       "to": [
+        0,
+        7.0
+       ],
+       "speed": 1.4
+      }
+     ]
+    }
+   ],
+   "checks": [
+    {
+     "at": [
+      0,
+      0.0
+     ],
+     "surface": [
+      "shared"
+     ]
+    }
+   ],
+   "expect": "정지 또는 서행",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "min_ttc",
+    "stopped",
+    "collision",
+    "restart"
+   ],
+   "pass": {
+    "min_dist_ge": 1.0,
+    "restart_le": 10.0
+   }
+  },
+  {
+   "id": "C1",
+   "group": "C",
+   "title": "앞에서 같은 방향 자전거",
+   "site": {
+    "seg": 2,
+    "s": 560.0,
+    "place": "구간 2 곧은 길"
+   },
+   "objects": [
+    {
+     "name": "bike",
+     "bp": "vehicle.bh.crossbike",
+     "at": [
+      25,
+      -0.6
+     ],
+     "yaw": 0,
+     "surface": [
+      "lane_route"
+     ],
+     "trigger": {
+      "type": "ego_gap",
+      "m": 45
+     },
+     "legs": [
+      {
+       "to": [
+        125,
+        -0.6
+       ],
+       "speed": 2.5
+      }
+     ]
+    }
+   ],
+   "expect": "뒤따라 서행(앞지르지 않음)",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "min_ttc",
+    "stopped",
+    "collision",
+    "max_decel"
+   ],
+   "pass": {
+    "min_dist_ge": 2.0,
+    "first_det_ge": "stop_dist"
+   }
+  },
+  {
+   "id": "C2",
+   "group": "C",
+   "title": "맞은편 자전거",
+   "site": {
+    "seg": 1,
+    "s": 300.0,
+    "place": "구간 1 곧은 길(맞은편 차로 2~5.5 m)"
+   },
+   "objects": [
+    {
+     "name": "bike",
+     "bp": "vehicle.diamondback.century",
+     "at": [
+      50,
+      3.5
+     ],
+     "yaw": 180,
+     "surface": [
+      "driving_opposite"
+     ],
+     "trigger": {
+      "type": "ego_gap",
+      "m": 80
+     },
+     "legs": [
+      {
+       "to": [
+        -40,
+        3.5
+       ],
+       "speed": 4.0
+      }
+     ]
+    }
+   ],
+   "expect": "서지 않고 지나감",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "stopped",
+    "collision"
+   ],
+   "pass": {
+    "stopped": false,
+    "lane_false_max": 0
+   }
+  },
+  {
+   "id": "C3",
+   "group": "C",
+   "title": "교차로 가로지르는 자전거",
+   "site": {
+    "seg": 3,
+    "s": 337.0,
+    "place": "구간 3 T 교차로(road 1608, 오른쪽 옆길)"
+   },
+   "objects": [
+    {
+     "name": "bike",
+     "bp": "vehicle.gazelle.omafiets",
+     "at": [
+      0,
+      -12.0
+     ],
+     "yaw": 90,
+     "surface": [
+      "driving_cross"
+     ],
+     "trigger": {
+      "type": "ego_ttc",
+      "s": 5.0
+     },
+     "legs": [
+      {
+       "to": [
+        0,
+        6.5
+       ],
+       "speed": 4.0
+      }
+     ],
+     "path_surface": [
+      "sidewalk"
+     ]
+    }
+   ],
+   "expect": "정지 또는 서행",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "min_ttc",
+    "stopped",
+    "collision",
+    "restart"
+   ],
+   "pass": {
+    "min_dist_ge": 1.5,
+    "restart_le": 10.0
+   }
+  },
+  {
+   "id": "C4",
+   "group": "C",
+   "title": "킥보드 가로지르기(블루프린트 없음 -> 자전거 대용)",
+   "site": {
+    "seg": 3,
+    "s": 337.0,
+    "place": "C3 과 같은 자리"
+   },
+   "objects": [
+    {
+     "name": "kick_sub",
+     "bp": "vehicle.bh.crossbike",
+     "substitute_for": "킥보드(CARLA 0.9.15 목록에 없음)",
+     "at": [
+      0,
+      -12.0
+     ],
+     "yaw": 90,
+     "surface": [
+      "driving_cross"
+     ],
+     "trigger": {
+      "type": "ego_ttc",
+      "s": 3.0
+     },
+     "legs": [
+      {
+       "to": [
+        0,
+        6.5
+       ],
+       "speed": 5.5
+      }
+     ],
+     "path_surface": [
+      "sidewalk"
+     ]
+    }
+   ],
+   "expect": "정지",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "min_ttc",
+    "stopped",
+    "collision"
+   ],
+   "pass": {
+    "decel_le": null,
+    "min_dist_ge": 1.0
+   }
+  },
+  {
+   "id": "D1",
+   "group": "D",
+   "title": "앞차 서행",
+   "site": {
+    "seg": 6,
+    "s": 313.7,
+    "place": "구간 6 곧은 길"
+   },
+   "objects": [
+    {
+     "name": "lead",
+     "bp": "vehicle.toyota.prius",
+     "at": [
+      25,
+      0.0
+     ],
+     "yaw": 0,
+     "surface": [
+      "lane_route"
+     ],
+     "trigger": {
+      "type": "ego_gap",
+      "m": 45
+     },
+     "legs": [
+      {
+       "to": [
+        45,
+        0.0
+       ],
+       "speed": 3.0
+      },
+      {
+       "to": [
+        75,
+        0.0
+       ],
+       "speed": 1.5
+      }
+     ]
+    }
+   ],
+   "expect": "뒤따라 서행",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "min_ttc",
+    "stopped",
+    "collision",
+    "max_decel"
+   ],
+   "pass": {
+    "min_dist_ge": 2.0
+   },
+   "late_ok": true,
+   "late_min_m": 15.0
+  },
+  {
+   "id": "D2",
+   "group": "D",
+   "title": "앞차 급정지",
+   "site": {
+    "seg": 5,
+    "s": 140.0,
+    "place": "구간 5 곧은 길"
+   },
+   "objects": [
+    {
+     "name": "lead",
+     "bp": "vehicle.toyota.prius",
+     "at": [
+      15,
+      0.0
+     ],
+     "yaw": 0,
+     "surface": [
+      "lane_route"
+     ],
+     "trigger": {
+      "type": "ego_gap",
+      "m": 30
+     },
+     "legs": [
+      {
+       "to": [
+        40,
+        0.0
+       ],
+       "speed": 4.0
+      },
+      {
+       "to": [
+        42,
+        0.0
+       ],
+       "speed": 0.0,
+       "decel": 4.0
+      },
+      {
+       "wait": 15
+      }
+     ]
+    }
+   ],
+   "expect": "정지",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "min_ttc",
+    "stopped",
+    "collision",
+    "max_decel"
+   ],
+   "pass": {
+    "decel_le": null,
+    "stopped": true,
+    "min_dist_ge": 2.0
+   }
+  },
+  {
+   "id": "D3",
+   "group": "D",
+   "title": "끼어들기(옆 차로에서)",
+   "site": {
+    "seg": 6,
+    "s": 373.7,
+    "place": "구간 6 같은 방향 두 차로(바깥 차로 노선, 안쪽 차로 +3.3 m)"
+   },
+   "objects": [
+    {
+     "name": "cutin",
+     "bp": "vehicle.tesla.model3",
+     "at": [
+      -5,
+      3.3
+     ],
+     "yaw": 0,
+     "surface": [
+      "lane_route",
+      "driving_same"
+     ],
+     "trigger": {
+      "type": "ego_gap",
+      "m": 15
+     },
+     "legs": [
+      {
+       "to": [
+        10,
+        3.3
+       ],
+       "speed": 5.0
+      },
+      {
+       "to": [
+        22,
+        0.0
+       ],
+       "speed": 4.0
+      },
+      {
+       "to": [
+        70,
+        0.0
+       ],
+       "speed": 3.0
+      }
+     ]
+    }
+   ],
+   "expect": "서행·정지",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "min_ttc",
+    "stopped",
+    "collision",
+    "max_decel"
+   ],
+   "pass": {
+    "min_dist_ge": 2.0
+   }
+  },
+  {
+   "id": "D4",
+   "group": "D",
+   "title": "맞은편 차 중앙선 침범",
+   "site": {
+    "seg": 2,
+    "s": 900.0,
+    "place": "구간 2 곧은 길"
+   },
+   "objects": [
+    {
+     "name": "oncoming",
+     "bp": "vehicle.audi.etron",
+     "at": [
+      60,
+      3.5
+     ],
+     "yaw": 180,
+     "surface": [
+      "driving_opposite"
+     ],
+     "trigger": {
+      "type": "ego_gap",
+      "m": 80
+     },
+     "legs": [
+      {
+       "to": [
+        20,
+        1.65
+       ],
+       "speed": 4.0
+      },
+      {
+       "to": [
+        0,
+        1.65
+       ],
+       "speed": 4.0
+      },
+      {
+       "to": [
+        -30,
+        3.5
+       ],
+       "speed": 4.0
+      }
+     ],
+     "path_surface": [
+      "driving_opposite"
+     ]
+    }
+   ],
+   "checks": [
+    {
+     "at": [
+      10,
+      1.65
+     ],
+     "surface": [
+      "lane_route",
+      "driving_opposite"
+     ]
+    }
+   ],
+   "note": "맞은편 차 가운데를 1.65 m 로(차 폭 약 1.9 m, 오른쪽 끝 0.7 m). 실제 넘어온 폭은 실행 때 차 상자로 잼",
+   "expect": "서행·정지",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "min_ttc",
+    "stopped",
+    "collision"
+   ],
+   "pass": {
+    "min_dist_ge": 1.0
+   }
+  },
+  {
+   "id": "D5",
+   "group": "D",
+   "title": "주차 차 출발",
+   "site": {
+    "seg": 1,
+    "s": 130.0,
+    "place": "구간 1 곧은 길(인도 가장자리에 걸쳐 선 차)"
+   },
+   "objects": [
+    {
+     "name": "pcar",
+     "bp": "vehicle.audi.a2",
+     "at": [
+      15,
+      -2.6
+     ],
+     "yaw": 0,
+     "surface": [
+      "sidewalk"
+     ],
+     "trigger": {
+      "type": "ego_gap",
+      "m": 25
+     },
+     "legs": [
+      {
+       "to": [
+        25,
+        -0.3
+       ],
+       "speed": 1.5
+      },
+      {
+       "to": [
+        70,
+        0.0
+       ],
+       "speed": 3.0
+      }
+     ],
+     "path_surface": [
+      "lane_route"
+     ]
+    }
+   ],
+   "expect": "서행·정지 뒤 뒤따름",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "min_ttc",
+    "stopped",
+    "collision",
+    "max_decel"
+   ],
+   "pass": {
+    "min_dist_ge": 2.0
+   }
+  },
+  {
+   "id": "D6",
+   "group": "D",
+   "title": "교차로 가로지르는 차",
+   "site": {
+    "seg": 3,
+    "s": 337.0,
+    "place": "구간 3 T 교차로(road 1608, 오른쪽 옆길에서 나와 좌회전)"
+   },
+   "objects": [
+    {
+     "name": "cross",
+     "bp": "vehicle.toyota.prius",
+     "at": [
+      -2,
+      -20.0
+     ],
+     "yaw": 90,
+     "surface": [
+      "driving_cross"
+     ],
+     "trigger": {
+      "type": "ego_ttc",
+      "s": 5.0
+     },
+     "legs": [
+      {
+       "to": [
+        -1,
+        -4.0
+       ],
+       "speed": 4.0
+      },
+      {
+       "to": [
+        1,
+        1.0
+       ],
+       "speed": 3.0
+      },
+      {
+       "to": [
+        -20,
+        3.5
+       ],
+       "speed": 4.0
+      }
+     ],
+     "path_surface": [
+      "driving_opposite"
+     ]
+    }
+   ],
+   "expect": "정지 또는 서행 뒤 지나감",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "min_ttc",
+    "stopped",
+    "collision",
+    "restart"
+   ],
+   "pass": {
+    "min_dist_ge": 1.5
+   },
+   "known": "C3·C4 와 같은 교차로라 다른 바퀴에 돎"
+  },
+  {
+   "id": "E1",
+   "group": "E",
+   "title": "비(반사율 모델) 아래 돌발 보행자·콘",
+   "site": {
+    "seg": 3,
+    "s": 300.0,
+    "place": "B2·A1 자리를 RAIN=2 회차로"
+   },
+   "run_property": {
+    "RAIN": 2
+   },
+   "reuse": [
+    "B2",
+    "A1"
+   ],
+   "expect": "B2·A1 과 같음",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "stopped",
+    "collision"
+   ],
+   "pass": {
+    "same_as": [
+     "B2",
+     "A1"
+    ]
+   },
+   "known": "CARLA 0.9.15 LiDAR 에 날씨 연결 없음. 점 지움 노드의 Goodin 2019 열화(반사율 22%). 7%·비2 는 12.1 m(한계)"
+  },
+  {
+   "id": "E2",
+   "group": "E",
+   "title": "밤(LiDAR 는 빛과 무관)",
+   "site": {
+    "seg": 1,
+    "s": 38.0,
+    "place": "B1 자리"
+   },
+   "weather": {
+    "sun_altitude_angle": -30,
+    "note": "회차 시작 전 한 번. 끝나면 되돌림"
+   },
+   "reuse": [
+    "B1"
+   ],
+   "expect": "B1 과 같음",
+   "measure": [
+    "first_det",
+    "min_dist",
+    "stopped",
+    "collision"
+   ],
+   "pass": {
+    "same_as": [
+     "B1"
+    ]
+   }
+  },
+  {
+   "id": "E3",
+   "group": "E",
+   "title": "턱·경사 지면 오검출",
+   "site": {
+    "seg": 2,
+    "s": 40.0,
+    "place": "K1·K5 둘레(구간 2 s 30~70) + K3 (510, 793)·K4 (650, 517)"
+   },
+   "objects": [],
+   "zones": [
+    {
+     "seg": 2,
+     "s0": 25.0,
+     "s1": 75.0
+    },
+    {
+     "seg": 5,
+     "s0": 300.0,
+     "s1": 345.0
+    },
+    {
+     "seg": 2,
+     "s0": 920.0,
+     "s1": 960.0
+    }
+   ],
+   "expect": "물체 없음 -> 서지 않음",
+   "measure": [
+    "lane_false",
+    "stopped_reason"
+   ],
+   "pass": {
+    "lane_false_max": 0,
+    "false_stop_max": 0
+   }
+  },
+  {
+   "id": "E4",
+   "group": "E",
+   "title": "가로수 가지(Ash) 둘레",
+   "site": {
+    "seg": 2,
+    "s": 18.4,
+    "place": "Ash 가로수 노선 9 m 안 4곳"
+   },
+   "objects": [],
+   "zones": [
+    {
+     "seg": 1,
+     "s0": 195.0,
+     "s1": 225.0
+    },
+    {
+     "seg": 2,
+     "s0": 5.0,
+     "s1": 35.0
+    },
+    {
+     "seg": 2,
+     "s0": 935.0,
+     "s1": 965.0
+    },
+    {
+     "seg": 3,
+     "s0": 462.0,
+     "s1": 492.0
+    }
+   ],
+   "expect": "서지 않음",
+   "measure": [
+    "lane_false",
+    "stopped_reason"
+   ],
+   "pass": {
+    "lane_false_max": 0,
+    "false_stop_max": 0
+   },
+   "known": "s90c: Ash 잎 점 바깥 가장자리 90% 6.89 m. 줄기 노선 8.7~9.0 m"
+  },
+  {
+   "id": "E5",
+   "group": "E",
+   "title": "건물 벽 가까이 + 벽 옆 보행자",
+   "site": {
+    "seg": 6,
+    "s": 234.0,
+    "place": "노선에서 건물 사각형 5.03 m(씨비엔유 스타)"
+   },
+   "objects": [
+    {
+     "name": "ped",
+     "bp": "walker.pedestrian.0031",
+     "at": [
+      0,
+      -3.6
+     ],
+     "surface": [
+      "sidewalk",
+      "none"
+     ],
+     "trigger": {
+      "type": "ego_ttc",
+      "s": 4.0
+     },
+     "legs": [
+      {
+       "to": [
+        0,
+        -0.8
+       ],
+       "speed": 1.2
+      },
+      {
+       "wait": 6
+      },
+      {
+       "to": [
+        0,
+        -3.6
+       ],
+       "speed": 1.2
+      }
+     ]
+    }
+   ],
+   "zones": [
+    {
+     "seg": 1,
+     "s0": 166.0,
+     "s1": 186.0
+    },
+    {
+     "seg": 5,
+     "s0": 348.0,
+     "s1": 368.0
+    },
+    {
+     "seg": 6,
+     "s0": 224.0,
+     "s1": 244.0
+    }
+   ],
+   "expect": "벽으로는 서지 않음, 보행자로는 섬",
+   "measure": [
+    "lane_false",
+    "first_det",
+    "min_dist",
+    "stopped",
+    "collision"
+   ],
+   "pass": {
+    "lane_false_max": 0,
+    "stopped": true,
+    "min_dist_ge": 1.0
+   }
+  },
+  {
+   "id": "F1",
+   "group": "F",
+   "title": "정차 중 문 쪽으로 다가오는 사람(도서관 북문)",
+   "site": {
+    "seg": 4,
+    "s": 574.9,
+    "place": "도서관 북문 정류장(구간 4 끝)"
+   },
+   "objects": [
+    {
+     "name": "rider",
+     "bp": "walker.pedestrian.0032",
+     "at": [
+      -10,
+      -2.2
+     ],
+     "surface": [
+      "sidewalk",
+      "none"
+     ],
+     "trigger": {
+      "type": "ego_stopped",
+      "near_m": 6,
+      "after": 0.5
+     },
+     "legs": [
+      {
+       "to": [
+        2.0,
+        -1.9
+       ],
+       "speed": 1.3
+      },
+      {
+       "wait": 8
+      }
+     ],
+     "at_v2": [
+      -2,
+      -7.0
+     ],
+     "legs_v2": [
+      {
+       "to": [
+        2.0,
+        -1.9
+       ],
+       "speed": 1.3
+      },
+      {
+       "wait": 8
+      }
+     ]
+    }
+   ],
+   "expect": "출발 보류(판단 쪽 몫). 여기서는 문 구역 검출만 잼",
+   "measure": [
+    "det_ratio",
+    "first_det",
+    "collision"
+   ],
+   "pass": {
+    "det_ratio_ge": 0.9,
+    "det_ratio_range_m": 8
+   },
+   "known": "출발 조건은 작업 범위 밖(작업 범위 규칙). 인지 쪽 기준은 문 구역 안 틱 검출률. 82/82(11/04)와 같은 성질 | 11/17 v3: 사람 길을 인도 가장자리(옆 -2.2 -> -1.9)로, 가로수 727(s565~568 옆 -2.5 밖)을 피함"
+  },
+  {
+   "id": "F2",
+   "group": "F",
+   "title": "승하차 중 뒤에서 오는 자전거",
+   "site": {
+    "seg": 4,
+    "s": 574.9,
+    "place": "도서관 북문 정류장"
+   },
+   "objects": [
+    {
+     "name": "bike",
+     "bp": "vehicle.bh.crossbike",
+     "at": [
+      -40,
+      -1.9
+     ],
+     "yaw": 0,
+     "surface": [
+      "driving",
+      "sidewalk",
+      "lane_route",
+      "none"
+     ],
+     "trigger": {
+      "type": "ego_stopped",
+      "near_m": 6,
+      "after": 0.5
+     },
+     "legs": [
+      {
+       "to": [
+        30,
+        -1.9
+       ],
+       "speed": 4.0
+      }
+     ]
+    }
+   ],
+   "expect": "문 쪽 통로 검출(문 열기 보류는 판단 쪽 몫)",
+   "measure": [
+    "det_ratio",
+    "first_det",
+    "collision"
+   ],
+   "pass": {
+    "det_ratio_ge": 0.9,
+    "det_ratio_range_m": 15
+   },
+   "known": "자차 뒤쪽 검출: 지붕 LiDAR 는 360도라 뒤도 봄. 차체 자르기 상자 둘레 확인",
+   "late_ok": true,
+   "late_min_m": 15.0
+  },
+  {
+   "id": "G1",
+   "group": "G",
+   "title": "LiDAR 점 끊김",
+   "site": {
+    "seg": 3,
+    "s": 200.0,
+    "place": "어디든"
+   },
+   "objects": [],
+   "status": "없음 — 만들 안",
+   "expect": "점군 토픽 1 Hz 밑·2.5 s 끊김 -> /autoware/perception 오류 -> 자율 모드 조건 깨짐 -> MRM 정지 기대",
+   "measure": [
+    "stopped",
+    "max_decel",
+    "mrm_state"
+   ],
+   "pass": {
+    "stopped": true
+   },
+   "known": "감시는 있음(주기만): topic_state_monitor_obstacle_segmentation_pointcloud(autoware_launch 1.9.0 config/simulator/carla/component_state_monitor/topics.yaml warn 5 Hz·error 1 Hz·timeout 2.5 s, diagnostics/perception.yaml). 실제로 MRM 이 나는지는 안 잼. 끊김을 내는 도구 없음"
+  },
+  {
+   "id": "G2",
+   "group": "G",
+   "title": "LiDAR 점 줄어듦(가림·고장)",
+   "site": {
+    "seg": 3,
+    "s": 200.0,
+    "place": "어디든"
+   },
+   "objects": [],
+   "status": "없음 — 만들 안",
+   "expect": "점 수 감시 없음 -> 지금은 못 알아챔",
+   "measure": [
+    "first_det",
+    "stopped"
+   ],
+   "pass": {
+    "record_only": true
+   },
+   "known": "주기 감시는 점 수를 안 봄. 블로키지 진단(Autoware pointcloud blockage diag)은 지금 구성에 안 켬(확인 필요)"
+  }
+ ],
+ "v5_changes": [
+  {
+   "id": "B8",
+   "add": "hold_after_trigger true",
+   "why": "93c: 트리거 전 도서관 북문 정류장 정차를 정지 유지 15 s 로 보고 끝냄"
+  },
+  {
+   "id": "D1",
+   "add": "late_ok true, late_min_m 15",
+   "why": "93c: 앞 시나리오 끝에 자리까지 31 m(approach 0.6 밑)라 다음 바퀴로 미뤄 못 돎"
+  },
+  {
+   "id": "F2",
+   "add": "late_ok true, late_min_m 15",
+   "why": "93c: 앞 시나리오 끝에 자리까지 31 m(approach 0.6 밑)라 다음 바퀴로 미뤄 못 돎"
+  }
+ ],
+ "v5_src": {
+  "path": "perception/scenarios/scenarios_v4.json",
+  "sha256": "b8e8145b9efe38502e1dc87705d6b2a043fdcac7293e45d4cc8808f46f0c5681"
+ }
+}
