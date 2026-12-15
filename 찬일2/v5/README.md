@@ -58,6 +58,19 @@ nohup bash ~/speedwagon_cbnu/찬일2/v5/tools/run_once.sh > ~/run_once.log 2>&1 
 - 우분투 기본 동영상 앱이 mp4 를 못 여는 경우가 있음 ("movie could not be found"). `vlc` 나 `ffplay` 로 보면 됨. 파일은 일반 H.264 라 윈도우·휴대폰에서 그대로 열림
 - 영상 줄이기(카톡 등): `ffmpeg -i demo.mp4 -vf scale=1280:-2 -crf 30 -preset veryfast -movflags +faststart demo_small.mp4`
 
+### CARLA 에서 돌리는 도중에 장애물·보행자 넣고 빼기
+```bash
+~/campus_mobility_sim/.venv-carla/bin/python ~/speedwagon_cbnu/찬일2/v5/tools/carla_scene.py   # 브라우저로 http://localhost:8770
+```
+- CARLA·Autoware 가 떠 있는 동안 아무 때나 띄움. 자차 차로를 따라 **d m 앞**에 넣음 (거리·속도·옆 거리 입력)
+- 차: 앞에 선 차 / 맞은편 차로에 선 차 / 앞에서 천천히 가는 차 / 맞은편에서 오는 차 (움직이는 차는 차로 점을 따라감)
+- 보행자: 오른쪽·왼쪽에서 건넘 (다 건너면 섬, "자동으로 지움"이면 5초 뒤 지움) / 차로에 서 있음
+- 소품: 콘 / 상자 / 콘 3개로 차로 막기 (role_name obstacle → 정답 인지가 잡음)
+- 목록에서 하나씩 빼기, 마지막 것 빼기, 전부 빼기. 패널을 끄면(Ctrl+C) 넣은 것은 다 지움
+- 인지가 잡는 거리(gt_objects2): 차 35 m, 보행자 17.5 m, 소품 12.5 m. 그보다 멀리 넣으면 다가가야 반응함
+- 버튼 패널(:8765)에도 CARLA 로 돌 때 "CARLA 장애물·보행자" 칸이 생겨 장면 패널을 열 수 있음(떠 있는지 표시)
+- 가짜 시뮬레이터에서는 버튼 패널 "가짜 시뮬레이터" 칸으로 넣음: 고장(앞 막힘·맞은편 차·자율주행 풀림·경로 사라짐·출발 실패) + 장애물(경로 25 m 앞에 선 보행자·건너는 보행자·선 차, 다 지우기). `--control` 일 때 안전 감시가 실제로 감속·정지
+
 ### 플래닝 시뮬레이터
 ```bash
 SHUTTLE_CARLA_DRAW=0 CT=<Autoware 컨테이너 이름> bash 찬일2/v5/run_v5.sh
@@ -241,7 +254,7 @@ v5/
                           log_summary.py (판단 기록 -> 표), carla_oncoming.py (CARLA 유턴 맞은편 차 장면, 손으로 띄우는 판),
                           auto_demo.py (CARLA 자동 시연 + 녹화), run_once.sh (띄우기 -> 시연 -> 끄기 한 번에),
                           lane_offset.py (주행 기록 vs 레인렛: 차로 벗어남), make_route_path.py (레인렛에서 노선 모양 뽑기, 시험용),
-                          yaml2json.py (PyYAML 없는 PC 용 json 사본)
+                          yaml2json.py (PyYAML 없는 PC 용 json 사본), carla_scene.py (CARLA 도중 장애물·보행자 넣고 빼는 웹 패널)
 ```
 
 ## 환경 변수
@@ -297,4 +310,4 @@ stateDiagram-v2
   성주 v2 안전 감시 통합(속도 제한 한 노드로, 판단 정지 요청, 탑승 15 km/h), 판단+제어 같이 도는 가짜 시뮬레이터, `frozen_up.sh`·`run_all.sh`, 시연 장면 `demo_run.py`
 - 12/15: 성주 12/14 수정 합침(막힘 시간은 이유 없는 정지만, STALL `free_since`). 차 안 버튼 정리(출발 직전 다시 열기, 정류장 대기 중 하차벨 = 여기서 내림, 상황별 안내 문구, 출발 실패로 정류장에 멈추면 문 열기), 조사 자연스럽게("도서관남문으로").
   CARLA 자동 시연 `auto_demo.py`·`run_once.sh`(실제 장애물, 맞은편 차 차로 따라가기, 녹화 mkv → mp4). PyYAML 없어도 돎(json 사본). 패널 노선도에 실제 달린 길.
-  주행 위치·문열림 거부 이유 기록, `lane_offset.py`. CARLA 시연 14장면 중 12 통과, 알려진 문제 정리
+  주행 위치·문열림 거부 이유 기록, `lane_offset.py`, CARLA 장면 패널 `carla_scene.py`(아직 CARLA 에서 안 돌려 봄). CARLA 시연 14장면 중 12 통과, 알려진 문제 정리

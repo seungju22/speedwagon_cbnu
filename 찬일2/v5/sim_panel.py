@@ -10,6 +10,7 @@
 패널 오른쪽 "가짜 시뮬레이터" 칸에서 속도(x1~x60)와 고장(맞은편 차, 앞 막힘, 자율주행 풀림 등)을 넣을 수 있다.
 ROS 가 없어도 되고 파이썬 3 + PyYAML 만 있으면 된다.
 """
+import math
 import argparse
 import os
 import sys
@@ -138,6 +139,22 @@ def make_sim_cmd(sim, core, B, lock, speed):
             elif a == "route_lost":
                 B.route_lost_at.append(t)
                 core.info('[가짜] 경로 사라짐')
+            elif a in ("obj_ped", "obj_car", "obj_cross"):
+                d = float(body.get("d") or 25.0)
+                x, y, yaw = B.xy_at(B.s_now() + d)
+                if a == "obj_cross":                      # 경로 오른쪽 4 m 에서 1.0 m/s 로 건넘 (8초 걸어 왼쪽 4 m 까지)
+                    r = math.radians(yaw - 90.0)
+                    sx, sy = x + 4.0 * math.cos(r), y + 4.0 * math.sin(r)
+                    B.scripted_objects.append({"id": f"cross{t:.0f}", "cls": "pedestrian", "x": sx, "y": sy,
+                                               "vx": -1.0 * math.cos(r), "vy": -1.0 * math.sin(r), "t0": t, "t1": t + 8})
+                    core.info(f'[가짜] {d:.0f} m 앞에서 보행자가 오른쪽에서 건넘')
+                else:
+                    cls, name = ("pedestrian", "보행자") if a == "obj_ped" else ("car", "선 차")
+                    B.scripted_objects.append({"id": f"{cls}{t:.0f}", "cls": cls, "x": x, "y": y, "t0": t, "t1": t + 30})
+                    core.info(f'[가짜] {d:.0f} m 앞 차로에 {name} 30초')
+            elif a == "obj_clear":
+                B.scripted_objects.clear()
+                core.info('[가짜] 넣은 물체 다 지움')
             elif a == "fail_depart":
                 B.fail_depart += 1
                 core.info('[가짜] 다음 출발 1번 실패')
