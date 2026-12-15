@@ -1,0 +1,25 @@
+{
+ "uturns": [
+  {
+   "name": "library_corner",
+   "lanelet": 52803,
+   "lanelets": [
+    52803
+   ],
+   "entry": [
+    699.265,
+    649.578
+   ],
+   "mid": [
+    713.142,
+    649.189
+   ],
+   "exit": [
+    698.273,
+    658.517
+   ],
+   "length_m": 37.4,
+   "note": "ga R4.0 s_p132 outer->inner"
+  }
+ ]
+}

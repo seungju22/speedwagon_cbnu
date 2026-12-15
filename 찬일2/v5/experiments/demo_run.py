@@ -7,6 +7,7 @@
       -> 도서관 북문에서 목표 5 m 앞 정지(도착 신호 없음) -> 개성재 도착지 -> 유턴 앞 맞은편 차 -> 개성재
 """
 import csv
+import json
 import math
 import os
 import sys
@@ -52,6 +53,9 @@ def main():
     s.run(10)
 
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    with open(OUT.replace("demo_speed.csv", "demo_log.jsonl"), "w", encoding="utf-8") as f:   # 실제 노드와 같은 기록 형식
+        for e in s.core.log:
+            f.write(json.dumps(e, ensure_ascii=False) + "\n")
     with open(OUT, "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["t", "kmh", "judge", "control"])

@@ -1,158 +1,273 @@
-# v5: 셔틀 판단 로직 분리 + 막힘 감지 + 유턴 판단 + 가짜 시뮬레이터
+# v5: 셔틀 판단 (동결 지도 + 성주 안전 감시 통합)
 
-loop8 두 판(플래닝 시뮬레이터판 `v4/shuttle_v2_loop8.py`, CARLA판 `v4/shuttle_v2_loop8_carla.py`)을 하나로 합치고,
-CARLA·Autoware 없이도 셔틀 판단 로직을 돌려 볼 수 있게 나눈 판. 2026-11-21, 11-24 스프린터 기본 + 제어(성주) 연결부 추가.
+담당: 찬일 (경로 계획·판단). 2026-12-15 판.
 
-## 12/14 판: 동결 지도 + 성주 v2 통합
+충북대 캠퍼스 자율주행 셔틀의 판단 노드. 어느 정류장으로 갈지 정하고, Autoware 에 경로를 걸고, 버튼·문·비상정지를 처리하고,
+막힘·유턴·도착 이상을 판단한다. Autoware AD API 만 쓰므로 플래닝 시뮬레이터와 CARLA 위 Autoware 에서 같은 코드로 돈다.
+판단 로직(`shuttle/core.py`)은 ROS 를 몰라서 CARLA·Autoware 없이 가짜 시뮬레이터로 시험할 수 있다.
 
-| | 내용 |
+## 지금 상태
+
+| | |
 |---|---|
-| **동결 판 지도** | 규민 handoff4(11/27): 도로망 v3.26 · Lanelet2 v3.3zb · 승강장 v33k · 스프린터. 노선 `config/routes/circulation_v33k_r1_sprinter.yaml`(한 바퀴 3,430.5 m). 옛 v3.3d 파일은 `config/routes/old_v33d/` (`SHUTTLE_MAP=v33d`) |
-| **구간 경유점** | v33k 노선 구간 2(양성재 → 후문)에 꼭 지나야 하는 점(T자 삼거리, 없으면 Autoware 가 구불길로 감)이 생김. 경로를 걸 때마다 끼우고, 이미 지난 뒤 경로를 다시 걸 때는 뺌(넣으면 되돌아감) |
-| **유턴** | 후문 섬 유턴은 막힘(현장 확인, s88). 남은 건 도서관 모서리(lanelet 52803) 하나. 유턴 뽑는 도구가 `*_uturn` 태그를 다 보고 `_blocked` 는 뺌 |
-| **목표 앞 정지 = 도착** | (기준 7 m·6초, 12/14 결정) 규민 handoff: Autoware 가 목표 4.5~6 m 앞에서 서고 도착 신호를 안 주는 쌍이 있음 → 목표 7 m 안에서 6초 서 있고 다른 정지 이유가 없으면 도착으로 처리(정지 모드, 문 엶, 기록 `arrive_near`) |
-| **계획 컨테이너 죽음** | 자율주행 중 경로 계획 출력(trajectory)이 3초 끊기면 정지 모드 + 패널 경고 + 멈춤. Autoware 를 다시 띄운 뒤 재시도(retry) 하면 남은 정류장으로 경로를 다시 검 |
-| **경로 변경 간격** | 경로 변경 사이 최소 4초 (연달아 넣으면 계획 쪽이 꼬이거나 죽음) |
-| **성주 v2 통합** | `control/safety_supervisor.py` = 성주 v2 안전 감시 + 판단 연결(바꾼 곳 `[통합]` 표시, 설명 `control/README.md`). 속도 제한을 이 노드 하나가 냄(성주 shuttle_node 의 속도 정책을 옮김, 탑승해도 15 km/h), 판단 정지 요청 받음, `/shuttle/safety/state` 보냄, 스프린터 앞 길이 4.676 m |
-| **같이 시험** | 가짜 시뮬레이터에서 판단 + 안전 감시를 같이 돌림 (`Sim(control=True)`, `tests/test_integration.py`): 보행자 앞 정지·탑승 중 15 km/h·정류장 접근 8 km/h·유턴 정지 요청 |
-| **한 번에 띄우기** | `frozen_up.sh`(동결 판 CARLA+Autoware, 운행 안 함) → `run_all.sh`(안전 감시 + 판단 + 패널) |
+| 확인됨 | 가짜 시뮬레이터 시험 62개 통과 (판단 단독 + 성주 안전 감시와 같이). 가짜 6시간 무작위 운행(호출·버튼·비상정지·고장 섞음) 여러 번: 멈춤·꼬임 없음, 주행 중 문 열림 0번, 정차 오차 평균 0.1 m |
+| CARLA | **12/15 아침 CARLA·Autoware 자동 시연(`tools/auto_demo.py`) 14장면 중 12 통과.** 정차 오차 0.42~0.48 m. 실패 2개(4a, 5a)는 아래 "알려진 문제" |
+| 아직 | 실패 장면 고친 판(12/15 오전)으로 CARLA 다시 돌리기, 실제 장애물 장면, 2대 운행 |
+| 지도 | 규민 동결 판(11/27): 도로망 v3.26, Lanelet2 v3.3zb, 승강장 v33k, 스프린터 |
+| 제어 | 성주 v2(12/13) 안전 감시를 판단과 붙인 통합판 `control/safety_supervisor.py` |
 
-## 바뀐 것
+## 빠른 실행
 
-| | 내용 |
+### CARLA·Autoware 없이 (노트북 아무 데서나)
+```bash
+cd 찬일2/v5
+python3 sim_panel.py                 # 가짜 시뮬레이터 + 버튼 패널 http://localhost:8765 (기본 5배속)
+python3 sim_panel.py --control       # 성주 안전 감시도 같이 돌림
+python3 experiments/demo_run.py      # 시연 장면 한 번 (호출 → 보행자 정지 → 목표 앞 정지 → 유턴 대기)
+python3 -m pytest -q tests           # 시험 62개 (10초 안)
+```
+필요한 것: 파이썬 3 (시험은 pytest, 그림은 matplotlib). PyYAML 이 없으면 `config/` 의 `.json` 사본을 읽음 (`tools/yaml2json.py` 로 만듦).
+
+윈도우 노트북: 압축 파일과 `run_shuttle_sim.bat` 을 같은 폴더(다운로드)에 두고 bat 실행 → 압축 풀고 `py -3 sim_panel.py --control --port 8765` 를 새 창에 띄움. 브라우저로 http://localhost:8765. 끌 때는 검은 "shuttle sim" 창 닫기.
+패널 오른쪽 "가짜 시뮬레이터" 칸에서 배속과 고장(맞은편 차, 앞 막힘, 자율주행 풀림, 경로 사라짐, 출발 실패)을 넣을 수 있다.
+
+### CARLA 위 Autoware (동결 판)
+```bash
+# 처음 한 번: 규민 인계 설치 (규민/handoff4/docs/handoff/README.md)
+cp -r 규민/handoff2/. ~/campus_mobility_sim/
+cp -r 규민/handoff3/. ~/campus_mobility_sim/
+cp -r 규민/handoff4/. ~/campus_mobility_sim/
+
+bash 찬일2/v5/frozen_up.sh     # 터미널 A: CARLA + Autoware(동결 판·스프린터). "준비 끝"까지 기다림
+bash 찬일2/v5/run_all.sh       # 터미널 B: 성주 안전 감시(통합판) + 판단 노드 + 패널
+```
+- 끌 때: 터미널 B Ctrl+C, 터미널 A Ctrl+C 뒤 `bash 찬일2/v4/demo_down.sh`
+- `frozen_up.sh` 고를 것: `PERCEPTION=gt`(기본, 정답 객체) / `PERCEPTION=clustering`(동결 판과 같은 LiDAR), `WORLD=1`(지면·나무·건물 레이어까지 다시 올림, 오래 걸림), `RVIZ=0`(메모리 아낄 때)
+- 판단만 띄우기: `bash run_v5.sh`. 성주 원본 v2 를 따로 띄워도 판단이 `/safety_supervisor/status` 글자를 읽어 정지 이유로 씀
+- 옛 지도(v3.3d)·프리우스: `bash v4/demo_up.sh` + `SHUTTLE_MAP=v33d SHUTTLE_VEHICLE=prius bash v5/run_v5.sh`
+
+### CARLA 자동 시연 + 녹화 (사람 없이 한 번 돌리고 끄기)
+```bash
+nohup bash ~/speedwagon_cbnu/찬일2/v5/tools/run_once.sh > ~/run_once.log 2>&1 &
+```
+- CARLA·Autoware 띄움 → 판단+안전 감시 → `auto_demo.py` 가 패널 버튼을 대신 누르며 장면 1~5 → 화면 녹화 → 다 끄고 선샤인만 남김 (30분쯤, `KEEP=1` 이면 안 끔)
+- 결과: `~/auto_demo_<시각>/result.txt`(장면별 ✅/❌), `demo.mkv`·`demo.mp4`(녹화), `progress.txt`, `shuttle/`(판단 기록 jsonl), `summary.md`
+- 장면: 1 양성재 호출 / 2·3 도서관 북문 도착지, T자 경유점, **CARLA 에 실제로 세운 차·건너는 보행자**(`--obstacles virtual` 이면 안전 감시에만 넣는 가상 물체) / 4 유턴 앞 맞은편 차(CARLA 차가 맞은편 차로를 따라 옴) / 5 차 안 버튼(출발 직전 문열림, 가는 길 호출, 주행 중 문열림·하차벨, 비상정지, 호출 취소)
+- 녹화는 X11 세션일 때 ffmpeg 로 화면 전체. **밤·새벽에 걸어 둘 때는 화면 꺼짐을 꺼 둘 것** (안 그러면 까만 화면이 녹화됨):
+  `gsettings set org.gnome.desktop.session idle-delay 0; gsettings set org.gnome.desktop.screensaver lock-enabled false`
+- 우분투 기본 동영상 앱이 mp4 를 못 여는 경우가 있음 ("movie could not be found"). `vlc` 나 `ffplay` 로 보면 됨. 파일은 일반 H.264 라 윈도우·휴대폰에서 그대로 열림
+- 영상 줄이기(카톡 등): `ffmpeg -i demo.mp4 -vf scale=1280:-2 -crf 30 -preset veryfast -movflags +faststart demo_small.mp4`
+
+### 플래닝 시뮬레이터
+```bash
+SHUTTLE_CARLA_DRAW=0 CT=<Autoware 컨테이너 이름> bash 찬일2/v5/run_v5.sh
+```
+RViz 에 `/shuttle/markers`(MarkerArray)를 추가하면 정류장·유턴 확인 반경이 보인다.
+
+## 운행
+
+- 노선: **1 정문 안쪽 → 2 양성재 → 3 후문 안쪽 → 4 도서관 남문 → 5 도서관 북문 → 6 개성재 → 1**, 한 바퀴 3,430.5 m (규민 `circulation_v33k_r1_sprinter.yaml`)
+- 눌린 정류장(정류장 호출 + 차 안 도착지 + 하차벨)에만 서고 나머지는 경유점으로 지나감. 가는 길 앞쪽 정류장이 새로 눌리면 목표를 앞당김
+- 운행 방식: `demand`(호출 있을 때만, 기본) / `circulate`(호출 없어도 계속 순환)
+- 할 일이 없을 때: `park`(길 밖 대기 칸, 기본. 지금 지도엔 칸이 없어 개성재로 감) / `home`(정류장) / `stay`(제자리)
+- 패널(웹): 정류장 ▲ 호출, 차 안 도착지 1~6, 하차벨, 문 열림·닫힘, 비상정지(스페이스바)·해제, 재시도. 불 켜진 버튼을 다시 누르면 취소
+- 패널 노선도: 점선 = 정류장 순서(개략), **파란 선 = 셔틀이 실제로 달린 길**(브라우저에 노선별로 저장돼 다음 실행에도 보임). 12/15 전에는 점선만 있어서 실제 도로를 달리는 차가 노선 밖으로 벗어나 보였음
+- 기록: 정차 오차, 호출 대기 시간, 유턴 대기, 막힘 사건 → `/tmp/shuttle/shuttle_log_*.jsonl`
+
+### 동결 지도에서 달라진 것
+- **구간 경유점**: 양성재 → 후문 구간은 T자 삼거리 경유점(634.7, 495.7)을 꼭 지나야 함(없으면 Autoware 가 구불길 442709221 로 감). 경로를 걸 때마다 끼우고, 이미 지난 뒤 경로를 다시 걸 때는 뺌(넣으면 되돌아감)
+- **유턴**: 후문 섬 유턴은 막힘(현장 확인, 규민 s88). 남은 유턴은 도서관 모서리(lanelet 52803, 도서관 북문 다음) 하나
+- 정문 → 도서관 북문 길은 왕복 4차로
+
+## 판단 규칙
+
+### 막힘·이상 감지 (주행 중)
+
+| 상황 | 판단 |
 |---|---|
-| 하나로 합침 | 플래닝 시뮬판의 비상정지·버튼 취소·하차벨 분리·대기 장소 + CARLA판의 웹 패널·CARLA 글자 표시. 같은 파일로 플래닝 시뮬레이터·CARLA 둘 다 |
-| 판단 로직 분리 | `shuttle/core.py` 는 ROS 를 모름. Autoware 와 말하는 건 `backend_ros.py`, 시험용 가짜는 `backend_mock.py` |
-| 노선 파일 직접 읽기 | 좌표를 코드에 적지 않고 규민 노선 파일(`config/routes/`)을 읽음. **기본은 스프린터**(문 기준 목표점), `SHUTTLE_VEHICLE=prius` 면 프리우스 |
-| **제어(성주) 연결** | `INTERFACE.md` 약속대로: 판단 상태·유턴 정지 요청을 보내고, 안전 감시 상태를 받음. 제어가 있으면 유턴 대기를 정지 모드 대신 속도 0 요청으로. 성주 코드 전에는 `tools/fake_control.py` 로 시험 |
-| **이유 있는 정지 구분** | 안전 감시 BRAKE/EMERGENCY/HOLD 나 Autoware 정지 이유(횡단보도·앞 장애물 등)로 서 있으면 막힘으로 안 봄 (경로 다시 걸기 안 함, 90초 넘으면 이유와 함께 경고). 패널에 "잠시 정지 · 횡단보도" |
-| 속도 정책 반영 | 가짜 시뮬레이터가 제어 속도 정책(정류장 30 m 전 8 km/h, 3 m 전 2 km/h)을 따름. 도착 예상 시간에 정차마다 16초를 더함 (가짜 시뮬레이터에서 오차 0초로 맞춤, CARLA 에서 다시 잴 것) |
-| **막힘 감지** | 주행 중 ① 정류장이 아닌데 20초 서 있으면 경로 다시 걸기, 40초면 패널에 "원격 확인" 경고 ② 자율주행이 3초 풀려 있으면 다시 전환 ③ 경로가 사라지면 남은 정류장으로 다시 설정 |
-| **유턴 판단** | (12/14: 도서관 모서리 하나) 유턴 25 m 앞에서 물체 종류·움직임을 보고 판단. 대부분은 그냥 돌고, 움직일 만한 것만 기다림 (아래 표). 노선 파일 note 의 "맞은편 차가 안 올 때 돌림 = 판단 쪽 몫" |
-| **2대 운행** | A 정방향 / B 반대 방향(`SHUTTLE_DIRECTION=reverse`). 반대 방향 노선은 지도에서 직접 만든 후보(`config/routes/circulation_v33d_reverse*.yaml`). 정류장 ▲ = A, ▼ = B. 같은 승강장(개성재·도서관 북문) 양보, 다른 셔틀을 유턴 판단 물체로 봄 |
-| **대기 칸** | `IDLE_MODE=park` 가 기본. 칸 좌표는 `config/park.yaml`, 지금 지도에는 칸이 없어 개성재로 감 |
-| 운행 방식 | `SHUTTLE_OPERATION=demand`(호출 있을 때만, 기존) / `circulate`(호출 없어도 계속 순환) |
-| 기록 | 정차 오차, 호출 대기 시간, 유턴 대기, 막힘 사건을 `/tmp/shuttle/shuttle_log_*.jsonl` 로 저장 |
-| 패널 | 비상정지/해제 버튼(스페이스바), 불 켜진 버튼 다시 눌러 취소, 유턴 대기·막힘 경고 띠 |
+| 정류장이 아닌데 20초 서 있음, 이유 모름 | 경로 다시 걸기. 40초면 패널에 "원격 확인" 경고 |
+| 안전 감시 BRAKE/EMERGENCY/HOLD, Autoware 정지 이유(횡단보도·앞 장애물 등)로 서 있음 | 이유 있는 정지 → 경로 안 건드림. 90초 넘으면 이유와 함께 경고. 패널에 "잠시 정지 · 횡단보도" |
+| **목표 7 m 안에서 6초 서 있고 도착 신호 없음** | 도착으로 처리 (정지 모드, 문 엶, 기록 `arrive_near`). 규민 인계: 목표 4.5~6 m 앞에서 서는 쌍이 있음 |
+| **경로 계획 출력(trajectory)이 3초 끊김** | 계획 컨테이너가 죽었다고 봄 → 바로 정지 모드 + 경고 + 멈춤. Autoware 를 다시 띄운 뒤 재시도(retry)하면 남은 정류장으로 경로를 다시 검 |
+| 자율주행이 3초 풀려 있음 | 다시 전환 |
+| 경로가 사라짐 | 남은 정류장으로 다시 설정 |
+| 경로 변경 | 사이에 최소 4초 (연달아 넣으면 계획 쪽이 꼬이거나 죽음) |
+
+### 차 안 버튼·정류장 호출 (12/15 정리)
+
+| 상황 | 문열림 | 문닫힘 | 하차벨 |
+|---|---|---|---|
+| 정류장에 서서 문 열림 (DWELL) | 더 열어 둠 (누르고 있으면 계속) | 곧 닫고 출발. 갈 곳(도착지·호출)이 없으면 문만 닫고 여기서 대기 | 다음 정류장에 섬 |
+| 문 닫고 떠나기 직전 (아직 그 정류장, 0.3 m/s 이하, 문 연 자리에서 3 m 안) | **같은 정류장에서 다시 엶** (버스처럼). 그 정류장 호출·도착지 버튼도 같음 | 이미 닫힘, 곧 출발 | 다음 정류장 |
+| 달리는 중 | 거부 "주행 중에는 열 수 없습니다" | 이미 닫힘 | 켜기 = 다음 정류장에 섬, 다시 누르면 취소 |
+| 정류장이 아닌 곳에 잠시 섬 (막힘 등) | 거부 "정류장이 아닌 곳…" | 이미 닫힘 | 다음 정류장 |
+| 정류장에 서서 대기 (IDLE) | 여기서 엶 | 이미 닫힘 | **여기서 엶** (다음 정류장으로 가지 않음) |
+| 출발 실패로 멈춤 (HALTED) | 정류장이면 열어서 내리게 하고, 닫으면 다시 출발해 봄. 길 가운데면 거부 "관리자 확인을 기다려 주세요" | 이미 닫힘 | |
+| 비상정지 | 차가 선 뒤 열림(대피용) | 닫힘. 문이 열려 있으면 해제 안 됨 | |
+
+- 문열림이 거부되면 이유를 기록에 남김 (`door_open_refused`: 상태·속도·정류장까지 거리·문 연 자리에서 움직인 거리)
+- 주행 중 1초마다 위치를 기록 (`pose`) → `tools/lane_offset.py` 로 차로 벗어남 분석
+
+### 유턴 (도서관 모서리, 25 m 앞에서 판단)
+
+| 유턴 자리(가운데 반경 10 m) 둘레 물체 | 판단 |
+|---|---|
+| 움직이는 물체가 유턴 자리 안에 있거나 그쪽으로 다가옴 (맞은편 차·셔틀, 지나가는 자전거) | **기다림** |
+| 뒤에서 같은 방향으로 따라오는 차 | 돎 |
+| 유턴 자리의 사람·자전거·오토바이 | 15초까지 기다림. 그 뒤로도 안 움직이면 길가에 서 있다고 보고 돎 |
+| 유턴 자리에 막 선 차 | 10초까지 기다림. 그 뒤는 주차로 보고 돎 (처음부터 서 있던 차는 바로 돎) |
+| 종류 모르는 서 있는 물체 (콘·기둥·건물 점) | 3초 뒤 무시하고 돎 |
+| 유턴 자리 밖에 서 있는 것 | 상관없이 돎 |
+| 60초 넘게 기다렸는데 남은 게 서 있는 것뿐 | 돎. 움직이는 게 계속 있으면 기다리고 "원격 확인" 경고 |
+
+- 기다릴 때: 안전 감시가 떠 있으면 속도 0 요청(자율주행 유지), 없으면 정지 모드 (`SHUTTLE_HOLD_VIA`)
+- 물체 종류는 인지 결과의 label. 정답 객체(`PERCEPTION=gt`)면 종류가 오고, LiDAR 클러스터링은 전부 "종류 모름"이라 움직임만 봄
+
+## 제어(성주)와의 연결
+
+자세한 약속은 `INTERFACE.md`, 성주 코드에서 바꾼 것은 `control/README.md`.
+
+| 누가 | 무엇을 |
+|---|---|
+| 판단 (`shuttle_v5.py`) | 호출·경로 설정·변경, 버튼·문·정차, 막힘 감지, 유턴 판단. `/shuttle/judgement/state`(2 Hz), `/shuttle/judgement/hold`(유턴 대기 요청) 보냄 |
+| 안전 감시 통합판 (`control/safety_supervisor.py`) | 성주 TTC 4단계·정지 유지 그대로 + 속도 정책(15 km/h, 정류장 30 m 전 8, 3 m 전 2 km/h) + 판단 정지 요청 처리. **속도 제한은 이 노드 하나만** 냄. `/shuttle/safety/state`(5 Hz) 보냄 |
+| 성주 `shuttle_node` | 같이 띄울 때는 안 띄움 (호출·경로는 판단이, 속도 정책은 통합판이 함) |
+
+- 속도 제한은 Autoware 속도 선택기 입력 `/planning/scenario_planning/max_velocity_candidates` 로 냄 (원본은 선택기 출력 `max_velocity` 에 바로 내서 서로 덮어쓸 수 있었음). 1.9.0 에서 확인 필요
+- 스프린터 앞 길이 4.676 m (축거 3.661 + 앞 오버행 1.015)
+- 탑승 중에도 15 km/h (12/14 결정. 성주 v2 코드의 `PASSENGER_KMH = 10` 은 안 씀)
+
+## 2대 운행
+
+> 12/14 결정: 반대 방향이 실제로 되면(규민 차체 검사 + CARLA 주행 확인) 2대 반대 방향, 안 되면 **차 1대**. 확인 전까지 실행 기본은 1대.
+
+- 반대 방향 후보 노선 `config/routes/circulation_v33zb_reverse_sprinter.yaml` (`tools/make_reverse_route.py` 로 지도에서 만듦, 약 4,020 m):
+  정문 안쪽 → 개성재 → 도서관 북문 → 도서관 남문(이쪽) → 후문(북서행) → 양성재(건너편) → 정문
+  - 캠퍼스 안에서 정문 안쪽 남동쪽 승강장으로 들어갈 길이 없어 정문은 정방향과 같은 승강장을 씀
+  - 지도만으로 경로가 이어지는지 확인함. 차체 검사·CARLA 주행은 아직
+- 정류장 ▲ = 정방향 셔틀, ▼ = 반대 방향 셔틀. 같은 승강장(개성재·도서관 북문·정문) 양보, 다른 셔틀을 유턴 판단 물체로 봄
+- 가짜 시뮬레이터: `python3 sim_panel.py --fleet opposite` (A 패널 :8765, B 패널 :8766)
+- 실제로는 Autoware 2벌이 필요해 노트북 한 대로는 어려움 → CARLA 자동 주행 차를 두 번째 셔틀로 쓰는 방법을 검토 중
+
+## 결과 (가짜 시뮬레이터, 동결 지도 노선, 1시간 × 5회)
+
+운행 방식 비교 (`experiments/compare_policies.py`, 표 `experiments/results/summary.md`)
+
+![비교](experiments/results/compare.png)
+
+- 아침(시간당 90명 가정)은 **정원 12명이 막음**: 평균 대기 약 22분, 1시간 안에 95%만 처리. 차 1대로는 시간당 60명 정도까지
+- 손님이 있을 때는 운행 방식 차이가 거의 없음. 한산할 때 계속 순환이 대기 7.1분으로 가장 짧지만 주행 15.7 km 로 가장 김 (제자리 대기 7.4분·11.9 km)
+
+차 대수·방향 비교 (`experiments/compare_fleet.py`, 표 `experiments/results/fleet_summary.md`)
+
+![2대 비교](experiments/results/fleet_compare.png)
+
+| 수요 | 1대 대기 | 2대 같은 방향 대기 / 대기+탑승 | 2대 반대 방향 대기 / 대기+탑승 |
+|---|---|---|---|
+| 아침 (90명/시) | 21.9분 | 5.2 / 14.4분 | 8.6 / 14.9분 |
+| 평시 (30명/시) | 7.6분 | 4.5 / 12.7분 | 6.6 / 12.3분 |
+| 한산 (6명/시) | 7.4분 | 4.2 / 12.2분 | 4.7 / 10.7분 |
+
+- 2대면 아침 대기가 22분 → 5~9분. 반대 방향은 타는 시간이 짧아 손님이 적을수록 유리
+- 수요 숫자는 가정임
+
+## 알려진 문제 (12/15)
+
+| 문제 | 본 것 | 원인 / 한 일 | 남은 것 |
+|---|---|---|---|
+| 시연 4a 유턴 맞은편 차에 안 기다림 | 판단 기록 `uturn_done wait_s 0` 두 번. 맞은편 차는 생겼는데 "지나감" 기록 없음 | 시연 스크립트 문제: 차를 직진만 시켜 굽은 길에서 차로를 벗어났고, 유턴 45 m 앞에서 너무 일찍 출발. → 맞은편 차로 점을 매 틱 따라가게, 셔틀이 유턴 25 m 앞에 오면 3 m/s 로 출발 | CARLA 에서 다시 확인 |
+| 시연 5a 출발 직전 문열림에 안 다시 엶 | 문 닫고 2초 뒤 누름, 다시 열림 기록(`reopen`) 없음. 정차 오차는 0.4~0.5 m 로 정상 | 원인 못 짚음. 다시 열기 기준을 "문 연 자리에서 3 m 안"으로 넓히고, 거부 이유를 기록(`door_open_refused`)·시연 진행 기록에 패널 답을 남기게 함 | 다음 실행 기록으로 원인 확인 |
+| 영상에서 이유 없이 섬 | 장면 3 (10분 전후) | 12/15 아침 판은 장애물을 안전 감시에만 가상으로 넣어 CARLA 화면엔 안 보였음. 지금 기본은 CARLA 에 실제 차·보행자를 세움 | |
+| **중앙선 쪽으로 붙음 / 넘음** | 영상 7:10~7:20 후문 앞 교차로 회전, **7:50~8:10 도서관 모서리 교차로를 지나 도서관 북문 쪽 길** (차가 노란 선 위로 감, 7 km/h) | 판단·안전 감시는 속도만 바꾸고 핸들은 안 건드림 → 지도(레인렛)·Autoware 계획·제어 쪽. 규민 지도로 따로 돌릴 때는 문제없었다고 함. 이 길은 v3.3 에서 왕복 4차로로 바뀐 구간(차로 폭 3.35 m, 스프린터 폭 약 2 m 라 양옆 여유 0.67 m)이고 차종도 스프린터(`s90e_sprinter_brmap`)로 바뀜 | 다음 실행 때 RViz 초록 계획 경로를 볼 것: **경로가 중앙선에 붙으면 지도(규민)**, 경로는 가운데인데 차만 벗어나면 **차량 값·제어(성주, 축거 등)**. 기록으로 보려면 `python3 tools/lane_offset.py <lanelet2_map.osm> ~/auto_demo_*/shuttle/shuttle_log_*.jsonl` → 차로 넘은 시각·위치·레인렛 |
+| 우분투 기본 동영상 앱이 녹화본을 못 엶 | "The specified movie could not be found" | 파일은 정상(ffprobe·VLC 로 열림) | |
+
+## CARLA 에서 확인할 것
+
+0. (12/15 확인) `frozen_up.sh` → `run_all.sh` 로 뜸, 속도 제한 후보 토픽 동작(성주 12/14), 정차 오차 0.42~0.48 m, T자 경유점, 가는 길 호출·하차벨·비상정지·호출 취소 시연 통과
+
+1. `frozen_up.sh` → `run_all.sh` 가 그대로 뜨는지 (규민 인계 파일이 `~/campus_mobility_sim` 에 있어야 함)
+2. 속도 제한: `ros2 topic echo /planning/scenario_planning/max_velocity` 에 통합판 제한(15 / 8 / 2 / 0 km/h)이 나오는지. 안 나오면 `control/README.md` 대로 토픽을 원본처럼 바꿈
+3. 계획 죽음 감지 토픽: `ros2 topic hz /planning/scenario_planning/trajectory` 가 나오는지 (이름이 다르면 경고 없이 감지가 꺼짐)
+4. 유턴 대기: 25 m 앞에서 부드럽게 서는지, 풀 때 게이트 비상정지가 풀리고 다시 출발하는지
+5. 구간 경유점: 양성재 → 후문을 T자 삼거리로 가는지, 경유점을 지난 뒤 경로를 다시 걸어도 되돌아가지 않는지 (기록 `pass_via_point`)
+6. 목표 앞 정지: 4.5~6 m 앞에서 선 쌍에서 6초 뒤 문이 열리는지 (기록 `arrive_near`), 그 자리가 승강장으로 괜찮은지
+7. 유턴 판단 물체: 맞은편 차가 제때 잡히는지, 스프린터 미러가 객체로 잡히는 문제(자기 차 4 m 안 물체는 뺌)
+8. 막힘 숫자: 횡단보도 양보처럼 정상으로 서는 시간이 20초를 넘는지
+9. 정차 오차(`stop_err_m`), 출발 지연 → 도착 예상 시간 보정값(정차당 16초) 다시 맞추기
+
+## 결정 기록
+
+| 날짜 | 결정 |
+|---|---|
+| 11/21 | 할 일 없을 때 길 밖 대기 칸(park). 유턴은 물체 종류·움직임을 보고 대부분 돌고, 움직일 만한 것만 기다림. 2대면 반대 방향 |
+| 11/24 | 스프린터 기본, 성주 코드가 올라올 때까지 판단 쪽을 약속(INTERFACE.md)에 맞춰 둠 |
+| 12/14 | 2대 반대 방향은 실제로 될 때만, 아니면 1대. 목표 앞 정지는 7 m·6초 그대로. 탑승 중에도 15 km/h |
+| 12/15 | CARLA 는 한 번 돌린 뒤 CARLA·Autoware 끄고 선샤인만 남김(`run_once.sh`). CARLA 없는 시험은 노트북 가짜 시뮬레이터로 |
 
 ## 파일
 
 ```
 v5/
-├─ shuttle_v5.py          ROS 노드 (플래닝 시뮬레이터 / CARLA)
-├─ run_v5.sh              판단 노드만 컨테이너에 복사해서 실행 (v4 shuttle_carla_run.sh 와 같은 방식)
+├─ shuttle_v5.py          판단 ROS 노드 (플래닝 시뮬레이터 / CARLA)
 ├─ run_all.sh             성주 안전 감시(통합판) + 판단 + 패널 한 번에
+├─ run_v5.sh              판단 노드만 (컨테이너에 복사해서 실행)
 ├─ frozen_up.sh           동결 판 CARLA + Autoware 띄우기 (규민 run_frozen.sh 에서 구간 달리기만 뺌)
-├─ control/
-│   ├─ safety_supervisor.py  성주 v2 안전 감시 + 판단 연결 ([통합] 표시)
-│   └─ README.md             성주에게: 바꾼 것과 까닭
-├─ INTERFACE.md           판단 ↔ 제어 토픽 약속, 성주 쪽에서 바꿀 것
-├─ sim_panel.py           가짜 시뮬레이터 + 같은 버튼 패널 (ROS 필요 없음)
+├─ INTERFACE.md           판단 ↔ 제어 토픽 약속
+├─ sim_panel.py           가짜 시뮬레이터 + 버튼 패널 (ROS 필요 없음)
 ├─ shuttle_panel.html     버튼 패널 (노드·가짜 시뮬레이터 공용)
+├─ control/
+│   ├─ safety_supervisor.py  성주 v2 안전 감시 + 판단 연결 (바꾼 곳 [통합] 표시)
+│   └─ README.md             성주에게: 바꾼 것과 까닭, 확인해 줄 것
 ├─ shuttle/
-│   ├─ core.py            판단 로직 (상태머신, 호출, 문, 비상정지, 막힘 감지, 유턴 판단)
-│   ├─ stops.py           노선 파일 읽기
-│   ├─ backend_ros.py     Autoware AD API
-│   ├─ backend_mock.py    가짜 Autoware (고장 넣기 가능)
-│   ├─ sim.py             가짜 시뮬레이터 묶음 (control=True 면 안전 감시도 같이)
+│   ├─ core.py            판단 로직 (상태머신, 호출, 문, 비상정지, 막힘 감지, 유턴, 목표 앞 정지, 계획 죽음)
+│   ├─ stops.py           노선 파일 읽기 (지도 판 고르기, 구간 경유점)
+│   ├─ backend_ros.py     Autoware AD API + 제어 상태·계획 출력 감시
+│   ├─ backend_mock.py    가짜 Autoware (고장 넣기)
+│   ├─ sim.py             가짜 시뮬레이터 (control=True 면 안전 감시도 같이)
 │   ├─ control_loop.py    가짜 시뮬레이터 안에서 성주 안전 감시 돌리기
 │   ├─ fleet.py           2대 운행 (배차, 승강장 양보)
 │   ├─ panel.py           웹 패널 서버 + 터미널 입력
 │   └─ carla_overlay.py   CARLA 화면 글자
 ├─ config/
-│   ├─ routes/            규민 handoff4 circulation_v33k_r1_sprinter.yaml, shuttle_platforms_v33k_r1_sprinter.yaml
-│   ├─ routes/circulation_v33zb_reverse_sprinter.yaml  반대 방향 후보 (tools/make_reverse_route.py, 4,020 m)
-│   ├─ routes/old_v33d/   옛 판 노선·유턴
-│   ├─ uturns_v33zb.yaml  지도에서 뽑은 유턴 (도서관 모서리 하나, tools/extract_uturns.py)
+│   ├─ routes/circulation_v33k_r1_sprinter.yaml, shuttle_platforms_v33k_r1_sprinter.yaml   규민 handoff4 사본
+│   ├─ routes/circulation_v33zb_reverse_sprinter.yaml   반대 방향 후보
+│   ├─ routes/old_v33d/   옛 지도 노선·유턴 (SHUTTLE_MAP=v33d)
+│   ├─ uturns_v33zb.yaml  지도에서 뽑은 유턴 (도서관 모서리)
 │   └─ park.yaml          대기 칸 (지금은 비어 있음)
-├─ tests/                시험 54개 (test_scenarios.py, test_fleet.py, test_integration.py)
-├─ experiments/compare_policies.py, results/   운행 방식 비교
-└─ tools/  check_autoware.sh (안 움직일 때 점검), lanelet_route.py (지도만으로 정류장 사이 경로 길이),
-           fake_control.py (성주 제어 노드 대신 시험)
+├─ tests/                 test_scenarios.py, test_fleet.py, test_integration.py (62개)
+├─ experiments/           compare_policies.py, compare_fleet.py, demo_run.py, results/
+└─ tools/                 extract_uturns.py, lanelet_route.py, make_reverse_route.py (지도 도구),
+                          check_autoware.sh (안 움직일 때 점검), fake_control.py (제어 없이 연결 시험),
+                          log_summary.py (판단 기록 -> 표), carla_oncoming.py (CARLA 유턴 맞은편 차 장면, 손으로 띄우는 판),
+                          auto_demo.py (CARLA 자동 시연 + 녹화), run_once.sh (띄우기 -> 시연 -> 끄기 한 번에),
+                          lane_offset.py (주행 기록 vs 레인렛: 차로 벗어남), make_route_path.py (레인렛에서 노선 모양 뽑기, 시험용),
+                          yaml2json.py (PyYAML 없는 PC 용 json 사본)
 ```
 
-## 유턴 판단 규칙
+## 환경 변수
 
-| 유턴 자리(가운데 반경 10 m) 둘레 물체 | 판단 |
-|---|---|
-| 움직이는 물체가 유턴 자리 안에 있거나 그쪽으로 다가옴 (맞은편 차·셔틀, 지나가는 자전거) | **기다림** |
-| 뒤에서 같은 방향으로 따라오는 차 | 돎 (줄 선 차) |
-| 유턴 자리의 사람·자전거·오토바이 | 15초까지 기다림. 그 뒤로도 안 움직이면 길가에 서 있다고 보고 돎 |
-| 유턴 자리에 막 선 차 | 10초까지 기다림. 그 뒤는 주차로 보고 돎 (처음부터 서 있던 차는 바로 돎) |
-| 종류 모르는 서 있는 물체 (콘·기둥·건물 점) | 3초 뒤 무시하고 돎 |
-| 유턴 자리 밖에 서 있는 것 | 상관없이 돎 |
-| 60초 넘게 기다렸는데 남은 게 서 있는 것뿐 | 돎. 움직이는 게 계속 있으면 기다리고 패널에 "원격 확인" |
-
-물체 종류는 인지 결과의 label 을 씀. 카메라·GT 인지면 종류가 오고, LiDAR 클러스터링만 쓰면 전부 "종류 모름"이라
-움직임만 보고 판단함. 돌다가 실제로 앞을 막으면 Autoware 장애물 정지가 따로 세움.
-
-## 2대 운행 (반대 방향)
-
-> 12/14 결정: 반대 방향이 실제로 되면(규민 차체 검사 + CARLA 주행 확인) 2대 반대 방향, 안 되면 **차 1대**로 감. 확인 전까지 실행 기본은 1대.
-
-- 동결 판(v3.3zb) 반대 방향 순서: 정문 안쪽(같은 쪽 승강장) → 개성재 → 도서관 북문 → 도서관 남문(이쪽) → 후문(북서행) → 양성재(건너편) → 정문, 약 4,020 m
-  - 캠퍼스 안에서 정문 안쪽 남동쪽 승강장(main_gate_inner_se)으로 들어갈 길이 없음(정문 밖에서 들어올 때만). 그래서 정문은 정방향과 같은 승강장을 씀
-  - 후문 섬 유턴이 막혀 v3.3d 판(약 3,500 m)보다 김
-- 지도만으로 경로가 이어지는지 확인함 (`tools/lanelet_route.py`, 4차로 구간 차선 바꾸기 포함). **차체 검사·CARLA 주행은 아직** → 맵 담당 확인 필요
-- 개성재·도서관 북문은 승강장이 한 곳이라 두 셔틀이 같은 자리에 섬 → 먼저 선 셔틀이 떠날 때까지 30 m 앞에서 기다림. 놀고 있는 셔틀이 자리를 차지하면 다음 정류장으로 비켜 줌
-- 2대가 한곳에 몰리지 않게 대기는 둘 다 "제자리"
-- 실제 실행: 셔틀 노드 두 개 (`SHUTTLE_DIRECTION=reverse SHUTTLE_UI_PORT=8766` 로 하나 더). 다만 **Autoware 를 2벌 띄워야 해서** 노트북 한 대로는 어려움 (아래 판단 필요)
-
-## 실행
-
-### CARLA·Autoware 없이 (노트북 아무 데서나)
-```bash
-cd 찬일2/v5
-python3 sim_panel.py                     # 브라우저 http://localhost:8765, 기본 5배속
-python3 sim_panel.py --operation circulate --speed 20
-python3 sim_panel.py --fleet opposite        # 2대: A 패널 :8765, B 패널 :8766
-python3 sim_panel.py --control               # 성주 안전 감시(통합판)도 같이 (정류장 감속·유턴 정지 요청이 제어 쪽 코드로)
-python3 -m pytest -q tests               # 시험 54개 (10초 안에 끝남)
-python3 experiments/compare_policies.py  # 운행 방식 비교 -> experiments/results/
-python3 experiments/compare_fleet.py     # 1대 / 2대 같은 방향 / 2대 반대 방향
-```
-필요한 것: 파이썬 3, PyYAML (시험은 pytest, 그림은 matplotlib).
-패널 오른쪽 "가짜 시뮬레이터" 칸에서 배속과 고장(맞은편 차, 앞 막힘, 자율주행 풀림, 경로 사라짐, 출발 실패)을 넣을 수 있음.
-
-### CARLA 위 Autoware (동결 판)
-```bash
-# 처음 한 번: 규민 인계 설치 (handoff4 docs/handoff/README.md)
-cp -r 규민/handoff2/. ~/campus_mobility_sim/ && cp -r 규민/handoff3/. ~/campus_mobility_sim/ && cp -r 규민/handoff4/. ~/campus_mobility_sim/
-
-bash 찬일2/v5/frozen_up.sh            # 터미널 A: CARLA + Autoware(동결 판·스프린터), "준비 끝"까지
-bash 찬일2/v5/run_all.sh              # 터미널 B: 성주 안전 감시(통합판) + 판단 노드 + 패널
-```
-- `frozen_up.sh` 고를 것: `PERCEPTION=gt`(기본, 정답 객체) / `clustering`(동결 판과 같은 LiDAR), `WORLD=1`(레이어까지 다시 올림), `RVIZ=0`
-- 판단만: `bash run_v5.sh` (성주 원본 v2 를 따로 띄워도 `/safety_supervisor/status` 글자를 읽어 정지 이유로 씀)
-- 옛 판·프리우스: `bash v4/demo_up.sh` + `SHUTTLE_MAP=v33d SHUTTLE_VEHICLE=prius bash v5/run_v5.sh`
-### 플래닝 시뮬레이터
-```bash
-SHUTTLE_CARLA_DRAW=0 CT=<Autoware 컨테이너 이름> bash 찬일2/v5/run_v5.sh
-```
-RViz 에 `/shuttle/markers` 를 추가하면 정류장·유턴 확인 반경이 보임.
-
-### 환경 변수
 | 이름 | 기본 | 뜻 |
 |---|---|---|
-| `SHUTTLE_MAP` | v33zb | `v33d` 면 옛 판 노선 (프리우스는 이때만) |
-| `SHUTTLE_VEHICLE` | sprinter | `prius` 면 프리우스 노선 파일 (`SHUTTLE_MAP=v33d` 일 때) |
-| `SHUTTLE_NEAR_GOAL_M` / `_SEC` | 7 / 6 | 목표 이만큼 안에서 이만큼 서 있으면 도착으로 처리 |
-| `SHUTTLE_PLANNER_DEAD_SEC` | 3 | 경로 계획 출력이 이만큼 끊기면 멈춤 |
-| `SHUTTLE_ROUTE_CHANGE_MIN_SEC` | 4 | 경로 변경 사이 최소 간격 |
-| `SHUTTLE_TRAJ_TOPICS` | /planning/scenario_planning/trajectory,/planning/trajectory | 계획 살아 있음을 볼 토픽 |
-| `SHUTTLE_ROUTE` | | 노선 파일 경로를 직접 지정 |
+| `SHUTTLE_MAP` | v33zb | `v33d` 면 옛 지도 노선 |
+| `SHUTTLE_VEHICLE` | sprinter | `prius` 는 `SHUTTLE_MAP=v33d` 일 때만 |
+| `SHUTTLE_ROUTE` | | 노선 파일 경로 직접 지정 |
 | `SHUTTLE_OPERATION` | demand | `circulate` = 호출 없어도 순환 |
 | `SHUTTLE_DIRECTION` | forward | `reverse` = 반대 방향 노선 (2대 운행 B) |
-| `SHUTTLE_IDLE_MODE` / `SHUTTLE_IDLE_HOME` | park / 6 | 할 일 없을 때: `park`(config/park.yaml 대기 칸, 없으면 home) `home`(정류장) `stay`(제자리) |
+| `SHUTTLE_IDLE_MODE` / `SHUTTLE_IDLE_HOME` | park / 6 | 할 일 없을 때 `park` / `home` / `stay` |
 | `SHUTTLE_DWELL_SEC` | 5 | 정차 시간 |
 | `SHUTTLE_WATCHDOG` / `SHUTTLE_UTURN_GATE` | 1 / 1 | 0 이면 끔 |
 | `SHUTTLE_STUCK_SEC` / `SHUTTLE_STUCK_ALERT_SEC` | 20 / 40 | 막힘 1·2단계 |
+| `SHUTTLE_NEAR_GOAL_M` / `SHUTTLE_NEAR_GOAL_SEC` | 7 / 6 | 목표 앞 정지를 도착으로 보는 기준 |
+| `SHUTTLE_PLANNER_DEAD_SEC` | 3 | 계획 출력이 이만큼 끊기면 멈춤 |
+| `SHUTTLE_ROUTE_CHANGE_MIN_SEC` | 4 | 경로 변경 사이 최소 간격 |
+| `SHUTTLE_TRAJ_TOPICS` | /planning/scenario_planning/trajectory,/planning/trajectory | 계획 살아 있음을 볼 토픽 |
 | `SHUTTLE_UTURN_APPROACH_M` / `_CHECK_R` / `_CLEAR_SEC` | 25 / 30 / 2 | 유턴 판단 |
-| `SHUTTLE_OBJECTS_TOPIC` | /perception/object_recognition/objects | 유턴 판단에 쓸 물체 |
+| `SHUTTLE_OBJECTS_TOPIC` | /perception/object_recognition/objects | 유턴 판단 물체 |
+| `SHUTTLE_HOLD_VIA` | auto | 유턴 대기 방법 `auto` / `control`(속도 0 요청) / `stop`(정지 모드) |
+| `SHUTTLE_SAFETY_TOPIC` | /shuttle/safety/state | 제어 상태 토픽 |
 | `SHUTTLE_UI_HOST` / `SHUTTLE_UI_PORT` | 127.0.0.1 / 8765 | 휴대폰으로 누르려면 0.0.0.0 |
 | `SHUTTLE_CARLA_DRAW` | 1 | 0 이면 CARLA 글자 끔 |
-| `SHUTTLE_HOLD_VIA` | auto | 유턴 대기 방법: `auto`(제어가 살아 있으면 속도 0 요청, 아니면 정지 모드) / `control` / `stop` |
-| `SHUTTLE_SAFETY_TOPIC` | /shuttle/safety/state | 제어 상태 토픽 |
+| `SV` / `SV_ENABLE` (run_all.sh) | 1 / on | `SV=0` 판단만, `SV_ENABLE=off` 안전 감시는 판단·기록만 |
 
 ## 상태
 
@@ -164,7 +279,8 @@ stateDiagram-v2
     STARTING --> HALTED: 실패
     HALTED --> STARTING: retry
     MOVING --> MOVING: 가는 길 호출 -> 목표 앞당김 / 취소 -> 목표 늘림\n유턴 앞 맞은편 차 -> 대기\n막힘 -> 경로 다시 걸기 / 경고
-    MOVING --> DWELL: 도착 (요청 있음)
+    MOVING --> DWELL: 도착 (요청 있음) / 목표 앞 정지 6초
+    MOVING --> HALTED: 계획 출력 끊김
     MOVING --> IDLE: 도착 (대기하러 온 곳)
     DWELL --> STARTING: 문 닫힘
     DWELL --> DWELL: 문열림·호출·하차벨 = 연장
@@ -173,41 +289,12 @@ stateDiagram-v2
     ESTOP --> MOVING: 해제 (차 정지 + 문 닫힘)
 ```
 
-## 운행 방식 비교 결과 (가짜 시뮬레이터, 스프린터 노선, 1시간 x 5회)
+## 변경 이력
 
-![비교](experiments/results/compare.png)
-
-(12/14 동결 판 노선 3,430 m 로 다시 돌림)
-- 아침(시간당 90명 가정)은 **정원 12명이 막음**. 평균 대기 약 22분, 1시간 안에 95%만 처리. 차 1대로는 시간당 60명 정도까지
-- 손님이 있을 때는 운행 방식 차이가 거의 없음
-- 한산할 때: 계속 순환이 대기 7.1분으로 가장 짧지만 주행 거리가 15.7 km 로 가장 김. 제자리 대기는 7.4분·11.9 km.
-- 수요 숫자는 가정임. 표와 가정은 `experiments/results/summary.md`.
-
-### 차 대수·방향 비교
-
-![2대 비교](experiments/results/fleet_compare.png)
-
-(12/14 동결 판. 반대 방향 노선이 4,020 m 로 길어짐)
-- 2대면 아침 대기가 22분 → 5~9분. 정원 문제가 풀림
-- 아침: 같은 방향 대기 5.2분·탑승 9.1분, 반대 방향 대기 8.6분·탑승 6.3분 → 합은 14.4 / 14.9분으로 거의 같음
-- 평시 합 12.7 / 12.3분, 한산 12.2 / 10.7분 → 손님이 적을수록 반대 방향이 나음 (가까운 방향을 골라 탐)
-- 반대 방향은 개성재·도서관 북문·정문에서 승강장을 나눠 써서 양보 대기가 늘어남 (아침 2.8회/시간)
-- 표: `experiments/results/fleet_summary.md`
-
-## CARLA 에서 확인해야 할 것 (가짜 시뮬레이터로는 못 봄)
-
-1. **유턴 대기 방법**: run_all.sh 면 안전 감시에 속도 0 요청 → 서면 게이트 비상정지로 붙잡음. 유턴 25 m 앞에서 부드럽게 서는지, 풀 때 게이트 해제 후 다시 출발하는지 (판단만 띄우면 예전처럼 정지 모드)
-2. **유턴 판단 물체**: `/perception/object_recognition/objects` 에 맞은편 차가 제때 나오는지. 스프린터 미러가 객체로 잡히는 문제(규민 v33c_readme)는 자기 차 4 m 안 물체를 빼서 막음 -> 실제로 막히는지
-3. **막힘 감지 숫자**: 횡단보도 보행자 양보처럼 정상적으로 서는 시간이 20초를 넘는지 (넘으면 STUCK_SEC 를 올림)
-4. **도서관 모서리 유턴 판정**: 들어가는 점과 나오는 점이 10 m 거리라 "들어감" 판정(3 m)이 맞게 잡히는지
-5. **정차 오차**: 기록의 `stop_err_m` (가짜는 0). 스프린터 문 위치 기준으로 1 m 안인지
-6. **출발 지연**: 경로 설정 + 전환에 실제 몇 초 걸리는지 -> `experiments` 의 `start_delay` 에 반영
-7. 반대 방향 노선: 차체가 레인렛 안에 드는지 (맵 담당 차체 검사). 정문 안쪽 북서쪽 승강장에서 개성재로 가는 길(636 m)이 실제로 어떻게 도는지
-8. **구간 경유점**: 양성재 → 후문을 T자 삼거리로 가는지, 경유점을 지난 뒤 경로를 다시 걸 때 되돌아가지 않는지 (기록 `pass_via_point`)
-9. **목표 앞 정지**: 4.5~6 m 앞 정지 쌍에서 `arrive_near` 로 6초 뒤 문이 열리는지. 그 자리가 승강장으로 괜찮은지
-10. **계획 죽음 감지 토픽**: 1.9.0 컨테이너에서 `/planning/scenario_planning/trajectory` 가 맞는지 (`ros2 topic hz`). 못 받으면 감지를 안 함(경고 없이)
-11. **안전 감시 + Autoware 감속이 겹칠 때**: 정류장 접근 8 km/h 와 성주 접근 곡선이 같이 걸려 너무 일찍 기어가지 않는지
-
-## 아직 안 한 것
-- 2대 운행의 패널 하나로 합치기 (지금은 셔틀마다 패널), 실제 Autoware 2대
-- 구간 속도 제한(정문·횡단보도 앞 서행)은 지도 `speed_limit` 태그 쪽이라 맵 담당과 상의
+- 11/21: loop8 두 판(플래닝 시뮬레이터판·CARLA판) 합침, 판단 로직 분리, 막힘 감지, 유턴 맞은편 차 판단, 가짜 시뮬레이터·시험·운행 방식 비교, 2대 운행(반대 방향 후보), 대기 칸
+- 11/24: 스프린터 기본, 제어 연결 약속(INTERFACE.md)·가짜 제어 노드, 이유 있는 정지 구분, 정류장 접근 감속 반영
+- 12/14: 동결 지도(v3.3zb·v33k)로 옮김, 구간 경유점, 후문 섬 유턴 뺌, 목표 앞 정지 = 도착, 계획 죽음 감지, 경로 변경 간격,
+  성주 v2 안전 감시 통합(속도 제한 한 노드로, 판단 정지 요청, 탑승 15 km/h), 판단+제어 같이 도는 가짜 시뮬레이터, `frozen_up.sh`·`run_all.sh`, 시연 장면 `demo_run.py`
+- 12/15: 성주 12/14 수정 합침(막힘 시간은 이유 없는 정지만, STALL `free_since`). 차 안 버튼 정리(출발 직전 다시 열기, 정류장 대기 중 하차벨 = 여기서 내림, 상황별 안내 문구, 출발 실패로 정류장에 멈추면 문 열기), 조사 자연스럽게("도서관남문으로").
+  CARLA 자동 시연 `auto_demo.py`·`run_once.sh`(실제 장애물, 맞은편 차 차로 따라가기, 녹화 mkv → mp4). PyYAML 없어도 돎(json 사본). 패널 노선도에 실제 달린 길.
+  주행 위치·문열림 거부 이유 기록, `lane_offset.py`. CARLA 시연 14장면 중 12 통과, 알려진 문제 정리

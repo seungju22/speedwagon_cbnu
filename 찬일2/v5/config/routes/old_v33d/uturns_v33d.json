@@ -1,0 +1,42 @@
+{
+ "uturns": [
+  {
+   "name": "library_corner",
+   "lanelet": 52803,
+   "after_platform": "lib_north",
+   "entry": [
+    715.862,
+    641.849
+   ],
+   "mid": [
+    725.424,
+    640.748
+   ],
+   "exit": [
+    710.107,
+    650.072
+   ],
+   "length_m": 33.7,
+   "note": "user field 2026-11-03: past library, facing Gaesin culture hall, left-only road; pretend left turn and U-turn when no car. Paved extent unknown -> inside CARLA road surface"
+  },
+  {
+   "name": "back_gate_island",
+   "lanelet": 52806,
+   "after_platform": "back_gate_inner_se",
+   "entry": [
+    976.479,
+    271.841
+   ],
+   "mid": [
+    990.454,
+    272.526
+   ],
+   "exit": [
+    975.754,
+    283.97
+   ],
+   "length_m": 39.3,
+   "note": "field check 2026-11-04: space in front of back gate; turn around the island when no oncoming car. Radius for Sprinter (rear axle 4.1 m or more), inside CARLA road surface"
+  }
+ ]
+}

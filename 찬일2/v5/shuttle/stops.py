@@ -6,7 +6,23 @@
 import math
 import os
 
-import yaml
+import json
+
+try:
+    import yaml
+except ImportError:          # PyYAML 이 없는 컴퓨터(윈도우 msys 파이썬 등): 같은 이름의 .json 사본을 읽음
+    yaml = None
+
+
+def load_yaml(f):
+    """열린 yaml 파일 -> dict. PyYAML 이 없으면 옆의 <이름>.json (tools/yaml2json.py 로 만든 사본)"""
+    if yaml is not None:
+        return yaml.safe_load(f)
+    jp = os.path.splitext(f.name)[0] + ".json"
+    if not os.path.exists(jp):
+        raise ImportError(f"PyYAML 이 없고 {jp} 도 없음: pip install pyyaml")
+    with open(jp, encoding="utf-8") as g:
+        return json.load(g)
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 R_DIR = os.path.join(HERE, "config", "routes")
@@ -70,7 +86,7 @@ class Route:
             path = path or REVERSE_FILES[vehicle]
         path = path or os.environ.get("SHUTTLE_ROUTE") or ROUTE_FILES[vehicle]
         with open(path, encoding="utf-8") as f:
-            data = yaml.safe_load(f)
+            data = load_yaml(f)
         self.path = path
         self.id = data.get("id", os.path.basename(path))
         self.locations = {}
@@ -113,7 +129,7 @@ class Route:
         self.uturns = []
         if uturn_path and os.path.exists(uturn_path):
             with open(uturn_path, encoding="utf-8") as f:
-                for u in (yaml.safe_load(f) or {}).get("uturns", []):
+                for u in (load_yaml(f) or {}).get("uturns", []):
                     after = seg_uturns.get(u["name"])          # 노선 파일 segments 의 유턴 표시가 기준
                     if after:
                         self.uturns.append({**u, "after": after,
@@ -176,7 +192,7 @@ def load_park(path=PARK_FILE):
     if not os.path.exists(path):
         return None
     with open(path, encoding="utf-8") as f:
-        p = (yaml.safe_load(f) or {}).get("park")
+        p = (load_yaml(f) or {}).get("park")
     if not p:
         return None
     return {"name": p["name"], "after": str(p["after"]), "goal": tuple(p["goal"])}

@@ -571,3 +571,117 @@ def test_route_changes_are_spaced():
     s.run(4)
     assert [c for c in s.B.calls if c[0] == "change"]
     assert until_dwell(s, "4")
+
+
+# ---------- 차 안 버튼 (12/15 다시 봄) ----------
+def leaving_yangseong():
+    """양성재에서 타고 도착지(도서관 남문)를 누른 뒤 문 닫음 -> 아직 정류장에 서 있는 출발 직전"""
+    s = mk()
+    s.cmd("call", "2")
+    assert until_dwell(s, "2")
+    s.cmd("dest", "4")
+    s.cmd("close")
+    s.run(10, until=lambda s: s.core.state in ("STARTING", "MOVING"))
+    s.run(0.5)
+    assert s.B.speed() <= 0.3
+    return s
+
+
+def msgs(s, n=3):
+    return [m["text"] for m in s.core.snapshot(0)["msgs"]][-n:]
+
+
+def test_open_reopens_while_still_at_stop():
+    s = leaving_yangseong()
+    s.cmd("open")
+    assert s.state == "DWELL" and s.core.dwell_key == "2" and s.core.door_open
+    assert events(s, "reopen")
+    assert until_dwell(s, "4")                     # 다시 닫히면 원래 도착지로
+
+
+def test_station_call_and_dest_here_reopen():
+    s = leaving_yangseong()
+    s.cmd("call", "2")                             # 뛰어온 사람이 정류장 버튼
+    assert s.state == "DWELL" and s.core.dwell_key == "2"
+    s = leaving_yangseong()
+    s.cmd("dest", "2")                             # 차 안에서 "여기 내릴래요"
+    assert s.state == "DWELL" and s.core.dwell_key == "2"
+    assert "2" not in s.core.requests or not s.core.requests["2"]["dest"]
+
+
+def test_open_refused_once_moving():
+    s = leaving_yangseong()
+    s.run(15)
+    assert s.B.speed() > 1.0
+    s.cmd("open")
+    assert s.state == "MOVING" and not s.core.door_open
+    assert "주행 중" in msgs(s, 1)[0]
+
+
+def test_bell_while_waiting_at_stop_opens_here():
+    s = mk()
+    s.run(2)
+    s.cmd("bell")                                   # 정문에 서 있는데 하차벨 = 여기서 내림 (다음 정류장으로 가면 안 됨)
+    assert s.state == "DWELL" and s.core.dwell_key == "1"
+    s = mk()
+    s.cmd("call", "2")
+    assert until_dwell(s, "2")
+    s.run(40)                                       # 도착지 없이 문 닫고 기다리는 중
+    assert s.state == "IDLE" and s.core.await_dest
+    s.cmd("bell")
+    assert s.state == "DWELL" and s.core.dwell_key == "2"
+
+
+def test_close_messages_match_situation():
+    s = mk()
+    s.cmd("call", "2")
+    assert until_dwell(s, "2")
+    s.cmd("close")                                  # 갈 곳 없음 -> 문만 닫고 기다림
+    assert "기다립니다" in msgs(s, 1)[0]
+    s = mk()
+    s.cmd("call", "3")
+    s.run(20)
+    s.cmd("estop")
+    s.run(5)
+    s.cmd("close")
+    assert "비상정지" in msgs(s, 1)[0]
+
+
+def test_open_when_halted_at_stop():
+    """출발 실패로 정류장에 멈춰 있으면 문을 열어 내리게 하고, 닫으면 다시 출발해 봄"""
+    s = mk()
+    s.cmd("call", "2")
+    assert until_dwell(s, "2")
+    s.B.fail_depart = 1
+    s.cmd("dest", "4")
+    s.cmd("close")
+    s.run(10, until=lambda s: s.core.state == "HALTED")
+    assert s.state == "HALTED"
+    assert "도서관남문으로 출발 실패" in " ".join(msgs(s, 3))
+    s.cmd("open")
+    assert s.state == "DWELL" and s.core.dwell_key == "2" and s.core.door_open
+    s.cmd("close")
+    assert until_dwell(s, "4")                     # 다시 출발해서 원래 도착지로
+
+
+def test_open_refused_when_halted_mid_road():
+    s = mk()
+    s.cmd("call", "3")
+    s.run(60, until=lambda s: s.core.dist_goal("1") > 50)
+    s.B.stuck_windows.append((s.clock.now(), s.clock.now() + 600))
+    s.run(10, until=lambda s: s.B.speed() < 0.05)
+    with s.core.lock:
+        s.core.state = "HALTED"                    # 길 가운데서 멈춘 상태 흉내
+    s.cmd("open")
+    assert not s.core.door_open
+    assert "정류장이 아닌 곳에서 멈춰" in msgs(s, 1)[0]
+
+
+def test_reopen_when_real_stop_is_off_target():
+    """실차처럼 정류장 목표점에서 5 m 떨어져 섰어도, 문 연 자리에서 안 움직였으면 출발 직전 문열림으로 다시 엶"""
+    s = leaving_yangseong()
+    gx, gy = s.core.goal_xy("2")
+    real = s.core.goal_xy
+    s.core.goal_xy = lambda k: (gx + 5.0, gy) if k == "2" else real(k)
+    s.cmd("open")
+    assert s.state == "DWELL" and s.core.dwell_key == "2"

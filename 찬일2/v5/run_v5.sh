@@ -35,4 +35,5 @@ if [ "$SKIP_COPY" != 1 ]; then      # run_all.sh 가 이미 넣었으면 건너�
   docker exec "$CT" chmod -R a+rwX /tmp/shuttle_v5
 fi
 echo "버튼 패널: http://localhost:$PORT  (Ctrl+C 로 셔틀 노드 끔, 기록은 컨테이너 /tmp/shuttle 에 남음)"
-exec docker exec -it -u 1000:1000 "$CT" bash -c "source /opt/autoware/setup.bash; cd /tmp/shuttle_v5; $ENVS python3 -u shuttle_v5.py"
+TTY=-it; [ -t 0 ] || TTY=-i      # 터미널 없이(자동 실행·nohup) 띄울 때는 -t 를 빼야 함
+exec docker exec $TTY -u 1000:1000 "$CT" bash -c "source /opt/autoware/setup.bash; cd /tmp/shuttle_v5; $ENVS python3 -u shuttle_v5.py"

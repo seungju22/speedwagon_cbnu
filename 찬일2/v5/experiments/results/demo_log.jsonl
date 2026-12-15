@@ -1,0 +1,16 @@
+{"t": 0.0, "event": "station_button", "stop": "2", "stop_name": "양성재", "eta_s": 110.2}
+{"t": 0.0, "event": "depart", "stop": "1", "stop_name": "정문", "goal": "2", "vias": []}
+{"t": 108.1, "event": "served_station", "stop": "2", "stop_name": "양성재", "waited_s": 108.1}
+{"t": 108.1, "event": "arrive", "stop": "2", "stop_name": "양성재", "stop_err_m": 0.001, "door": true}
+{"t": 108.1, "event": "dest_button", "stop": "5", "stop_name": "도서관북문"}
+{"t": 113.6, "event": "depart", "stop": "2", "stop_name": "양성재", "goal": "5", "vias": ["3", "4"]}
+{"t": 234.1, "event": "stop_reason", "stop": "5", "stop_name": "도서관북문", "why": "안전 감시 정지 유지 (BRAKE:ped ttc=0.8s gap=3.1m)"}
+{"t": 296.1, "event": "pass_via_point", "stop": "2", "stop_name": "양성재", "idx": 0}
+{"t": 662.0, "event": "arrive_near", "stop": "5", "stop_name": "도서관북문", "dist_m": 1.46, "why": null}
+{"t": 662.0, "event": "arrive", "stop": "5", "stop_name": "도서관북문", "stop_err_m": 1.456, "door": true}
+{"t": 662.0, "event": "dest_button", "stop": "6", "stop_name": "개성재"}
+{"t": 667.0, "event": "depart", "stop": "5", "stop_name": "도서관북문", "goal": "6", "vias": []}
+{"t": 682.0, "event": "uturn_hold", "stop": "6", "stop_name": "개성재", "uturn": "library_corner", "n": 1, "why": "움직이는 차"}
+{"t": 691.5, "event": "uturn_release", "stop": "6", "stop_name": "개성재", "uturn": "library_corner", "wait_s": 9.5}
+{"t": 707.0, "event": "uturn_done", "stop": "6", "stop_name": "개성재", "uturn": "library_corner", "wait_s": 9.5, "forced": false}
+{"t": 803.0, "event": "arrive", "stop": "6", "stop_name": "개성재", "stop_err_m": 0.006, "door": true}

@@ -202,22 +202,22 @@
       <div class="door-keys">
         <div class="key">
           <button class="btn" id="openBtn" type="button" aria-label="문열림 (누르고 있으면 계속 열림)">◀|▶</button>
-          <label>문열림<small>누르고 있으면 계속</small></label>
+          <label>문열림<small>누르고 있으면 계속 · 출발 직전이면 다시 엶</small></label>
         </div>
         <div class="key">
           <button class="btn" id="closeBtn" type="button" aria-label="문닫힘">▶|◀</button>
-          <label>문닫힘<small>바로 닫고 출발</small></label>
+          <label>문닫힘<small>바로 닫기 (갈 곳 있으면 출발)</small></label>
         </div>
       </div>
       <div class="bell-row">
         <button class="btn bell" id="bellBtn" type="button" aria-label="하차벨"><b>STOP</b>하차벨</button>
       </div>
-      <div class="hint">불 켜진 버튼을 한 번 더 누르면 취소. 도착지를 안 누르고 타면 문을 닫고 제자리에서 기다립니다.</div>
+      <div class="hint">불 켜진 버튼을 한 번 더 누르면 취소. 도착지를 안 누르고 타면 문을 닫고 제자리에서 기다립니다. 정류장에 서 있을 때 하차벨 = 여기서 내림.</div>
     </section>
 
     <div class="side">
       <section class="card dark">
-        <h2>노선 <small>정류장 위치와 셔틀 (선은 순서만 나타낸 개략)</small></h2>
+        <h2>노선 <small>점선 = 정류장 순서(개략) · 파란 선 = 셔틀이 실제로 달린 길</small></h2>
         <svg id="map" viewBox="0 0 100 100" role="img" aria-label="셔틀 노선 개략도"></svg>
         <div class="legend">
           <span><i style="background:var(--green)"></i>정차 중</span>
@@ -293,6 +293,37 @@ function build(stops) {
   built = true;
 }
 
+// ---------- 실제로 달린 길 (지도 좌표 점들, 이 브라우저에 노선별로 저장해 다음 실행에도 보임) ----------
+let trail = null, trailKey = null, trailDirty = 0;
+function addTrail(rid, x, y) {
+  if (trailKey !== "trail:" + rid) {
+    trailKey = "trail:" + rid;
+    try { trail = JSON.parse(localStorage.getItem(trailKey) || "[]"); } catch (e) { trail = []; }
+    drawTrail();
+  }
+  const last = trail.length ? trail[trail.length - 1] : null;
+  const d = last && last[0] !== null ? Math.hypot(x - last[0], y - last[1]) : 1e9;
+  if (d < 3) return;
+  if (last && last[0] !== null && d > 40) trail.push([null, null]);   // 순간이동(재시작) -> 선을 끊음
+  trail.push([Math.round(x * 10) / 10, Math.round(y * 10) / 10]);
+  if (trail.length > 6000) trail = trail.slice(-6000);
+  drawTrail();
+  if (++trailDirty >= 10) { trailDirty = 0; try { localStorage.setItem(trailKey, JSON.stringify(trail)); } catch (e) {} }
+}
+function drawTrail() {
+  const el = $("trail");
+  if (!el || !proj) return;
+  let d = "", pen = false;
+  for (const p of trail) {
+    if (p[0] === null) { pen = false; continue; }
+    const [x, y] = proj(p[0], p[1]);
+    d += (pen ? " L " : " M ") + x.toFixed(1) + " " + y.toFixed(1);
+    pen = true;
+  }
+  el.setAttribute("d", d);
+}
+function clearTrail() { trail = []; try { localStorage.removeItem(trailKey); } catch (e) {} drawTrail(); }
+
 // ---------- 노선 개략도 ----------
 let proj = null;
 function buildMap(stops) {
@@ -303,7 +334,8 @@ function buildMap(stops) {
   const svg = $("map");
   svg.setAttribute("viewBox", `0 0 ${W.toFixed(0)} ${H.toFixed(0)}`);
   const pts = stops.map(s => proj(s.x, s.y));
-  let html = `<polygon points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="#3a4048" stroke-width="5" stroke-dasharray="14 10" stroke-linejoin="round"/>`;
+  let html = `<path id="trail" d="" fill="none" stroke="#4da3ff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" opacity=".55"/>`;
+  html += `<polygon points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="#3a4048" stroke-width="5" stroke-dasharray="14 10" stroke-linejoin="round"/>`;
   // 순서 화살표 (구간 가운데)
   pts.forEach((p, i) => {
     const q = pts[(i + 1) % pts.length], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
@@ -403,6 +435,7 @@ function render(s) {
 
   // 셔틀 위치
   const car = $("car");
+  if (s.pose && proj) addTrail(s.route_id, s.pose.x, s.pose.y);
   if (s.pose && proj) {
     const [x, y] = proj(s.pose.x, s.pose.y);
     car.style.display = "";

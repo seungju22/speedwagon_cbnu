@@ -51,6 +51,10 @@ class Params:
     PASS_RADIUS_M = 6.0
     MIN_STOP_DIST_M = 10.0
     STATIONARY_SPEED = 0.05
+    REOPEN_SPEED = 0.3            # 문을 닫고 떠나려는데 아직 이보다 느리고
+    POSE_LOG_SEC = 1.0            # 주행 중 위치 기록 주기 (차로 벗어남 분석용)
+    REOPEN_FAR_M = 10.0           # 문 연 자리 기준으로 볼 때도 정류장 목표점에서 이 이상 떨어지면 정류장 아님
+    REOPEN_DIST_M = 3.0           # 정류장 목표점에서 이만큼 안이면, 그 정류장 버튼·문열림으로 문을 다시 엶
     ESTOP_SEND_RETRIES = 3
     # 막힘 감지
     WATCHDOG = True
@@ -128,6 +132,7 @@ class ShuttleCore:
         self.vp_passed = set()             # 이 구간에서 이미 지난 구간 경유점 (정류장, 번호)
         self.last_route_cmd = -1e18
         self.in_leg = False
+        self.dwell_xy, self.dwell_xy_key = None, None
         self.changing = False
         self.change_failed = set()
         self.extend_failed = None
@@ -202,6 +207,15 @@ class ShuttleCore:
 
     def uname(self, u):
         return self.UTURN_KO.get(u["name"], u["name"])
+
+    @staticmethod
+    def ro(name):
+        """'으로/로' 조사: 받침 없거나 ㄹ 받침이면 '로'"""
+        c = name[-1] if name else ''
+        if '가' <= c <= '힣':
+            jong = (ord(c) - 0xAC00) % 28
+            return name + ('로' if jong in (0, 8) else '으로')
+        return name + '(으)로'
 
     def kname(self, key):
         if key == PARK:
@@ -349,12 +363,17 @@ class ShuttleCore:
                 self.state = "STARTING"
                 self.mark_boarding(k)
                 here = "idle"
+            elif self.can_reopen(k):
+                here = "reopen"
             else:
                 self.add_request(k, "station")
                 here = None
                 eta = self.eta_sec(k)
         if here == "dwell":
             self.info(f'{self.kname(k)} 호출: 문이 열려 있어 {self.P.DWELL_SEC:.0f}초 더 기다립니다.')
+            return
+        if here == "reopen":
+            self.reopen(k, f'{self.kname(k)} 호출', boarding=True)
             return
         if here == "idle":
             self.info(f'{self.kname(k)} 호출: 셔틀이 여기 서 있어 문을 엽니다.')
@@ -405,13 +424,17 @@ class ShuttleCore:
             state = self.state
             here = ((state == "DWELL" and self.dwell_key == k) or
                     (state == "IDLE" and self.cur_key == k and not self.at_park))
+            reopen = not here and self.can_reopen(k)
             released = False
-            if not here:
+            if not here and not reopen:
                 self.add_request(k, "dest")
                 self.dest_since_board = True
                 self.await_dest = False
                 released = self.run_until is not None
                 self.run_until = None
+        if reopen:
+            self.reopen(k, f'도착지 {self.kname(k)}', boarding=False)
+            return
         if here:
             self.info(f'도착지 {self.kname(k)}: 지금 여기 서 있습니다. 여기서 내리세요.')
             if state == "IDLE":
@@ -449,6 +472,10 @@ class ShuttleCore:
             if st == "DWELL":
                 self.dwell_until = max(self.dwell_until, self.now() + self.P.DWELL_SEC)
                 act = "extend"
+            elif st == "IDLE" and not self.at_park and not self.bell:
+                self.state = "STARTING"                  # 정류장에 서서 기다리는 중: 여기서 내림
+                self.await_dest = False
+                act = "here"
             elif st in ("MOVING", "STARTING", "IDLE"):
                 self.bell = not self.bell
                 act = "on" if self.bell else "off"
@@ -456,6 +483,11 @@ class ShuttleCore:
                     self.await_dest = False
             else:
                 act = None
+        if act == "here":
+            self.info(f'하차벨: {self.kname(self.cur_key)}에 서 있어 문을 엽니다. 여기서 내리세요.')
+            self.log_event('bell', self.cur_key, here=True)
+            self.open_here(self.cur_key, boarding=False)
+            return
         if act == "extend":
             self.info(f'하차벨: 문을 {self.P.DWELL_SEC:.0f}초 더 열어 둡니다.')
         elif act == "on":
@@ -486,8 +518,35 @@ class ShuttleCore:
             elif st == "ESTOP" and self.B.speed() <= self.P.STATIONARY_SPEED:
                 self.door_open = True
                 act = "emergency"
+            elif self.can_reopen(self.cur_key):
+                act = "reopen"
+            elif st == "HALTED" and self.still_at_stop(self.cur_key):
+                self.retry_job = None                # 문 연 뒤 정차가 끝나면 다음 구간 출발부터 다시
+                self.goal_key, self.leg_stops, self.passed = None, [], set()
+                self.in_leg = False
+                act = "open_halted"
             else:
                 act = None
+        if act is None:                              # 왜 안 열었는지 기록 (실차 시험에서 원인 찾기용)
+            xy = self.pose_xy()
+            self.log_event('door_open_refused', self.cur_key, state=st, speed=round(self.B.speed(), 2),
+                           dist_goal=round(self.dist_goal(self.cur_key), 2) if self.cur_key not in (None, PARK) else None,
+                           moved=(round(math.hypot(xy[0] - self.dwell_xy[0], xy[1] - self.dwell_xy[1]), 2)
+                                  if xy and self.dwell_xy else None),
+                           passed=sorted(self.passed), at_park=self.at_park)
+        if act == "open_halted":
+            self.info(f'문 열림: 출발하지 못해 {self.kname(self.cur_key)}에 서 있어 문을 엽니다. 닫으면 다시 출발해 봅니다.')
+            self.open_here(self.cur_key, boarding=False)
+            if held:
+                with self.lock:
+                    self.button_held = True
+            return
+        if act == "reopen":
+            self.reopen(self.cur_key, '문 열림', boarding=False)
+            if held:
+                with self.lock:
+                    self.button_held = True
+            return
         if act == "extend":
             self.info('문 열림: 문을 더 열어 둡니다.')
         elif act == "open":
@@ -495,6 +554,14 @@ class ShuttleCore:
             self.open_here(self.cur_key, boarding=False)
         elif act == "emergency":
             self.warn('비상정지 중 문 열림 (승객 대피용). 해제하려면 문을 닫아야 합니다.')
+        elif st == "ESTOP":
+            self.info('문 열림: 비상정지로 멈추는 중이라 아직 열 수 없습니다.')
+        elif st == "IDLE" and self.at_park:
+            self.info('문 열림: 대기 장소(정류장 아님)라 열 수 없습니다.')
+        elif st == "HALTED":
+            self.info('문 열림: 정류장이 아닌 곳에서 멈춰 있어 열 수 없습니다. 관리자 확인을 기다려 주세요.')
+        elif self.B.speed() <= self.P.REOPEN_SPEED:
+            self.info('문 열림: 정류장이 아닌 곳에 잠시 서 있어 열 수 없습니다.')
         else:
             self.info('주행 중에는 문을 열 수 없습니다.')
 
@@ -505,7 +572,7 @@ class ShuttleCore:
             if st == "DWELL":
                 self.button_held = False
                 self.dwell_until = max(self.dwell_start + self.P.MIN_DWELL_SEC, now)
-                act = "close"
+                act = "close" if self.has_place_to_go() else "close_wait"
             elif st == "ESTOP" and self.door_open:
                 self.door_open = False
                 act = "estop_close"
@@ -513,18 +580,26 @@ class ShuttleCore:
                 act = None
         if act == "close":
             self.info('문 닫힘: 곧 문을 닫고 출발합니다.')
+        elif act == "close_wait":
+            self.info('문 닫힘: 갈 곳(도착지·호출)이 없어 문만 닫고 여기서 기다립니다. 내릴 정류장을 눌러 주세요.')
         elif act == "estop_close":
-            self.info('문 닫힘 (비상정지 중)')
-        elif st == "IDLE":
-            self.info('문닫힘: 문이 이미 닫혀 있습니다.')
+            self.info('문 닫힘 (비상정지 중). 이제 비상정지 해제를 누를 수 있습니다.')
+        elif st == "ESTOP":
+            self.info('문 닫힘: 문이 이미 닫혀 있습니다 (비상정지 중).')
+        elif st in ("IDLE", "HALTED"):
+            self.info('문 닫힘: 문이 이미 닫혀 있습니다.')
+        elif self.B.speed() <= self.P.REOPEN_SPEED:
+            self.info('문 닫힘: 문이 이미 닫혀 있고 곧 출발합니다.' if st in ("STARTING", "MOVING") and self.goal_key
+                      else '문 닫힘: 문이 이미 닫혀 있습니다.')
         else:
-            self.info('문닫힘: 주행 중이라 문이 닫혀 있습니다.')
+            self.info('문 닫힘: 주행 중이라 문이 이미 닫혀 있습니다.')
 
     def open_here(self, k, boarding=True):
         with self.lock:
             self.state = "DWELL"
             self.door_open = True
             self.dwell_key = k
+            self.dwell_xy, self.dwell_xy_key = self.pose_xy(), k   # 실제로 선 자리 (다시 열기 판단 기준)
             self.dwell_start = self.now()
             self.dwell_until = self.dwell_start + self.P.DWELL_SEC
             self.dwell_info = '탑승' if boarding else '문 열림 버튼'
@@ -549,6 +624,42 @@ class ShuttleCore:
         if first:
             self.warn('비상정지! 정지 모드로 전환합니다. 해제: resume (차가 서고 문이 닫혀 있어야 함)')
             self.log_event('estop', self.cur_key, prev=self.estop_prev)
+
+    def can_reopen(self, k):
+        """방금 문을 닫고 떠나려는데(출발 준비·막 출발) 아직 그 정류장에 서 있음"""
+        if self.state not in ("STARTING", "MOVING") or self.at_park or k != self.cur_key or self.passed:
+            return False
+        return self.still_at_stop(k)
+
+    def still_at_stop(self, k):
+        """정류장 k 목표점 근처(REOPEN_DIST_M)에 거의 서 있음"""
+        if k is None or k == PARK or self.at_park or self.B.speed() > self.P.REOPEN_SPEED:
+            return False
+        if self.dist_goal(k) <= self.P.REOPEN_DIST_M:
+            return True
+        # 목표점에서 좀 떨어져 섰더라도(실차·Autoware 정차 오차) 방금 그 정류장에서 문 열었던 자리에서 안 움직였으면 같은 정류장
+        xy = self.pose_xy()
+        return (self.dwell_xy_key == k and self.dwell_xy is not None and xy is not None
+                and math.hypot(xy[0] - self.dwell_xy[0], xy[1] - self.dwell_xy[1]) <= self.P.REOPEN_DIST_M
+                and self.dist_goal(k) <= self.P.REOPEN_FAR_M)
+
+    def reopen(self, k, why, boarding):
+        """출발을 멈추고 같은 정류장에서 문을 다시 엶 (버스처럼). 눌린 요청은 그대로 두고 다시 정차부터"""
+        with self.lock:
+            self.estop_epoch += 1                    # 진행 중인 출발 작업 취소
+            self.in_leg = False
+            self.goal_key, self.leg_stops, self.passed = None, [], set()
+            self.state = "STARTING"
+        self.send_stop()
+        self.info(f'{why}: 아직 {self.kname(k)}에 서 있어 문을 다시 엽니다.')
+        self.log_event('reopen', k, why=why)
+        self.open_here(k, boarding=boarding)
+
+    def has_place_to_go(self):
+        """문을 닫으면 출발하는지 (다른 정류장 요청·하차벨·한 바퀴·순환)"""
+        here = self.dwell_key if self.state == "DWELL" else self.cur_key
+        return (self.bell or self.run_until is not None or self.P.OPERATION == "circulate"
+                or any(k != here for k in self.requests))
 
     def send_stop(self):
         for _ in range(self.P.ESTOP_SEND_RETRIES):
@@ -598,12 +709,24 @@ class ShuttleCore:
             self.jobs.put(job)
 
     # ---------- 주기 루프 (0.5초) ----------
+    def log_pose(self, now):
+        """1초마다 차 위치를 기록에 남김 (움직일 때만). 나중에 차로 가운데선에서 얼마나 벗어났는지 보는 용도"""
+        if now - getattr(self, "_pose_log_t", -1e18) < self.P.POSE_LOG_SEC or self.B.speed() < 0.3:
+            return
+        p = self.B.pose()
+        if p is None:
+            return
+        self._pose_log_t = now
+        self.log_event('pose', self.goal_key, x=round(p[0], 2), y=round(p[1], 2),
+                       yaw=round(p[2], 1) if len(p) > 2 else None, v=round(self.B.speed(), 2))
+
     def tick(self):
         now = self.now()
         dt = 0.0 if self.last_tick is None else min(now - self.last_tick, 2.0)
         self.last_tick = now
         with self.lock:
             state = self.state
+        self.log_pose(now)
         if state == "ESTOP":
             return
         if self.P.UTURN_GATE:                  # 물체가 얼마나 서 있었는지 늘 세어 둠 (주차 차 판단용)
@@ -1060,6 +1183,7 @@ class ShuttleCore:
                 self.state = "DWELL"
                 self.door_open = True
                 self.dwell_key = k
+                self.dwell_xy, self.dwell_xy_key = self.pose_xy(), k   # 실제로 선 자리 (다시 열기 판단 기준)
                 self.dwell_info = info
                 self.dwell_start = self.now()
                 self.dwell_until = self.dwell_start + self.P.DWELL_SEC
@@ -1150,7 +1274,7 @@ class ShuttleCore:
         if go_work:
             self.job_next_leg()
             return
-        self.info(f'호출이 없어 {self.kname(target)}(으)로 가서 기다립니다.')
+        self.info(f'호출이 없어 {self.ro(self.kname(target))} 가서 기다립니다.')
         self.start_leg(target, ep, lambda: self.job_go_idle(target))
 
     def start_leg(self, target, ep, retry_job):
@@ -1226,7 +1350,7 @@ class ShuttleCore:
             else:
                 with self.lock:
                     self.change_failed.add(k)
-                self.warn(f'{self.kname(k)}(으)로 목표를 바꾸지 못했습니다. 이번에는 지나가고 다음 바퀴에 들릅니다.')
+                self.warn(f'{self.ro(self.kname(k))} 목표를 바꾸지 못했습니다. 이번에는 지나가고 다음 바퀴에 들릅니다.')
         finally:
             self.changing = False
 
@@ -1261,7 +1385,7 @@ class ShuttleCore:
                 return False
             self.state = "STARTING"
             nxt = self.R.next_of(self.cur_key)
-        self.info(f'다른 셔틀이 이 정류장에 서야 해서 {self.kname(nxt)}(으)로 비켜 줍니다.')
+        self.info(f'다른 셔틀이 이 정류장에 서야 해서 {self.ro(self.kname(nxt))} 비켜 줍니다.')
         self.log_event('make_way', self.cur_key)
         self.jobs.put(lambda: self.job_go_idle(nxt))
         return True
@@ -1285,6 +1409,7 @@ class ShuttleCore:
         if not ok:
             self.info('다시 시도할 작업이 없습니다.')
             return
+        self.info('다시 시도합니다.')
         self.jobs.put(job)
 
     # ---------- 백엔드 호출 ----------
@@ -1295,7 +1420,7 @@ class ShuttleCore:
         ok, msg = self.B.depart(self.goal_tuple(key), self.route_points(key, wps),
                                 lambda: self.aborted(ep))
         if not ok and not self.aborted(ep):
-            self.error(f'{self.kname(key)}(으)로 출발 실패: {msg}')
+            self.error(f'{self.ro(self.kname(key))} 출발 실패: {msg}')
         if ok and self.aborted(ep):          # 전환 직전에 비상정지가 눌렸으면 다시 세운다
             self.send_stop()
             return False
