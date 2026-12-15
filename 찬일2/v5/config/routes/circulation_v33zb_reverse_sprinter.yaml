@@ -1,11 +1,12 @@
-# 반대 방향 순환 노선 v3.3d 후보. tools/make_reverse_route.py 로 만듦
+# 반대 방향 순환 노선 v3.3zb 후보. tools/make_reverse_route.py 로 만듦 (12/15 후문 승강장 바꿈)
 id: circulation_v33zb_reverse_sprinter
 direction: reverse
 platforms_file: config/routes/shuttle_platforms_v33k_r1_sprinter.yaml
 platforms_sha256_16: 63af8e0efb2000fd
 lanelet2_sha256_16: 4f35823fa736d283
-note: 반대 방향 순환 후보 (판단 쪽이 tools/make_reverse_route.py 로 만듦). 구간 길이는 레인렛 가운데선 기준. 맵
-  담당 확인·CARLA 주행 전. 개성재·도서관 북문은 정방향과 같은 승강장
+note: '반대 방향 순환 후보 (판단 쪽이 tools/make_reverse_route.py 로 만듦). 구간 길이는 레인렛 가운데선 기준. 차
+  통행 금지 레인렛 뺌(12/15). 정문·개성재·도서관 북문·후문은 정방향과 같은 승강장. 12/15 CARLA: 정문 -> 개성재 -> 북문
+  -> 남문 확인, 남문 -> 후문(옛 북서행 승강장)은 막혀 고침, 다시 달려 볼 것'
 stops:
 - platform: main_gate_inner_nw
   name: 정문 안쪽(순환)(북서행)
@@ -63,20 +64,20 @@ stops:
     yaw_deg: -27.09
     qz: -0.234229
     qw: 0.972181
-- platform: back_gate_inner_nw
-  name: 후문 안쪽(순환)(북서행)
+- platform: back_gate_inner_se
+  name: 후문 안쪽(순환)(동남행)
   action: stop_if_requested
   via:
-    x: 961.764
-    y: 292.001
-    yaw_deg: 142.87
+    x: 891.705
+    y: 340.471
+    yaw_deg: -35.61
   goal:
-    x: 962.84
-    y: 291.186
+    x: 890.607
+    y: 341.257
     z: 0.0
-    yaw_deg: 142.87
-    qz: 0.947963
-    qw: 0.318379
+    yaw_deg: -35.61
+    qz: -0.305776
+    qw: 0.952103
 - platform: yangseong_nw
   name: 양성재(건너편)
   action: stop_if_requested
@@ -91,7 +92,7 @@ stops:
     yaw_deg: 114.36
     qz: 0.840363
     qw: 0.542023
-length_m: 4020.2
+length_m: 3941.1
 segments:
 - frm: main_gate_inner_nw
   to: middle_gate_n
@@ -143,6 +144,8 @@ segments:
   - 54101
   - 37801
   - 75515
+  note: 차 통행 금지 레인렛 ['55626', '55727'] 를 지나야 함 -> Autoware 가 다른 길로 돌아갈 수 있음 (길이 다를
+    수 있음)
 - frm: lib_north
   to: lib_south_se
   length_m: 636.4
@@ -176,8 +179,8 @@ segments:
   - 75980
   - 75482
 - frm: lib_south_se
-  to: back_gate_inner_nw
-  length_m: 555.7
+  to: back_gate_inner_se
+  length_m: 393.1
   lanelets:
   - 75482
   - 17835
@@ -196,27 +199,21 @@ segments:
   - 48095
   - 16330
   - 75464
+- frm: back_gate_inner_se
+  to: yangseong_nw
+  length_m: 1196.8
+  lanelets:
+  - 75464
   - 62814
   - 62815
-  - 63099
-  - 63100
-  - 49843
-  - 52806
-  - 58976
-  - 58977
-  - 58978
-  - 58979
-  - 58980
-  - 49817
-  - 34514
-  - 63104
-- frm: back_gate_inner_nw
-  to: yangseong_nw
-  length_m: 1113.4
-  lanelets:
-  - 63104
-  - 63105
-  - 62819
+  - 63178
+  - 62807
+  - 76558
+  - 76559
+  - 67585
+  - 76284
+  - 76285
+  - 63092
   - 75465
   - 62820
   - 47871

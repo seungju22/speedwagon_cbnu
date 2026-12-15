@@ -16,7 +16,7 @@ def dwell(v, k):
 def test_reverse_route_is_mirror_order():
     r = Route(vehicle="sprinter", reverse=True)
     assert r.order == ["1", "6", "5", "4", "3", "2"]
-    assert 4000 < r.loop_m < 4050        # v3.3zb: 정문은 같은 쪽 승강장을 써서 정방향(3430)보다 김
+    assert 3900 < r.loop_m < 3990        # v3.3zb: 정문은 같은 쪽 승강장, 후문은 12/15 부터 정방향과 같은 승강장
     assert r.uturns == []
 
 

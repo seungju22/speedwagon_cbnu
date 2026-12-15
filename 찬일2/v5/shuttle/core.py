@@ -20,6 +20,7 @@ v5 에서 새로 넣은 것:
 """
 import collections
 import math
+import os
 import queue
 import threading
 import time
@@ -72,7 +73,11 @@ class Params:
     # 유턴 판단
     UTURN_GATE = True
     UTURN_APPROACH_M = 25.0       # 유턴 들어가는 점까지 이 거리 안이면 맞은편 확인
-    UTURN_COMMIT_M = 3.0          # 들어가는 점에 이만큼 붙으면 이미 돈다고 보고 안 세움
+    DIRECT_LEGS = "none"  # [sungju 12/15k] "all" = shortest route every leg (run_v5.sh sets it), or set of (from,to)
+    DIRECT_ON = {"3-1": ["4"], "3-2": ["4"], "3-5": ["4"], "3-6": ["4"], "6-2": ["1"], "1-4": ["2"], "6-4": ["3"], "5-4": ["3"], "2-6": ["4"], "2-5": ["4"], "2-1": ["4"]}  # [sungju 12/16m] stops kept as vias on shortest legs
+    DIRECT_XY = {"3-1": [(512.7, 770.06, 51.3)], "4-1": [(512.7, 770.06, 51.3)], "2-1": [(512.7, 770.06, 51.3)]}  # [sungju 12/16m] extra via points (road 1333, not parking road 1200)
+    UTURN_COMMIT_M = 6.0  # [sungju 12/15j] was 3.0: van front (4.7 m ahead of base) must not be in the curve
+    UTURN_COMMIT_OLD = 3.0          # 들어가는 점에 이만큼 붙으면 이미 돈다고 보고 안 세움
     UTURN_CHECK_R = 30.0          # 유턴 가운데에서 이 반경 안 물체를 봄
     UTURN_AREA_R = 10.0           # 이 안에 있으면 서 있는 물체도 막는다고 봄 (밖은 움직이는 것만)
     UTURN_MOVING_SPEED = 0.5      # m/s 넘으면 움직이는 물체
@@ -285,7 +290,12 @@ class ShuttleCore:
 
     def route_points(self, key, wps):
         """정류장 경유점 + 구간 경유점(노선 파일 via_points). 이미 지난 구간 경유점은 뺌"""
-        return self.R.waypoints(self.seg_from, wps, key, skip=self.vp_passed)
+        pts = self.R.waypoints(self.seg_from, wps, key, skip=self.vp_passed)
+        if getattr(self.P, "DIRECT_LEGS", "none") == "all":   # [sungju 12/16l] extra via points
+            leg = (self.cur_key, key, round(self.leg_start_odo, 1))
+            pts = pts + [tuple(v) for j, v in enumerate(self.P.DIRECT_XY.get(f"{self.cur_key}-{key}", []))
+                         if leg + (j,) not in getattr(self, "xy_hit", set())]
+        return pts
 
     def path_vias(self, frm, target):
         if target == PARK:
@@ -293,6 +303,11 @@ class ShuttleCore:
             return [] if frm == a else self.R.stops_between(frm, a) + [a]
         if target == frm:
             return self.R.loop_after(frm)[:-1]
+        dl = getattr(self.P, "DIRECT_LEGS", "none")   # [sungju 12/15k]
+        if dl == "all":
+            return list(self.P.DIRECT_ON.get(f"{frm}-{target}", []))
+        if dl != "none" and (frm, target) in dl:
+            return []          # [sungju 12/15j] shortcut: goal only, Autoware shortest route
         return self.R.stops_between(frm, target)
 
     # ---------- 할 일 계산 ----------
@@ -529,7 +544,7 @@ class ShuttleCore:
                 act = None
         if act is None:                              # 왜 안 열었는지 기록 (실차 시험에서 원인 찾기용)
             xy = self.pose_xy()
-            self.log_event('door_open_refused', self.cur_key, state=st, speed=round(self.B.speed(), 2),
+            self.log_event('door_open_refused', self.cur_key, state=st, speed_kmh=round(self.B.speed() * 3.6, 1),
                            dist_goal=round(self.dist_goal(self.cur_key), 2) if self.cur_key not in (None, PARK) else None,
                            moved=(round(math.hypot(xy[0] - self.dwell_xy[0], xy[1] - self.dwell_xy[1]), 2)
                                   if xy and self.dwell_xy else None),
@@ -722,6 +737,21 @@ class ShuttleCore:
 
     def tick(self):
         now = self.now()
+        if not getattr(self, "_start_key_done", False):   # [sungju 12/16n] start stop from the real pose
+            xy = self.pose_xy()
+            if xy is not None:
+                self._start_key_done = True
+                with self.lock:
+                    free = self.state == "IDLE" and not self.in_leg and not self.requests
+                if free and not os.environ.get("SHUTTLE_INITIAL_KEY"):
+                    best = min(self.R.order, key=lambda k: math.hypot(self.R.locations[k]["goal"][0] - xy[0],
+                                                                   self.R.locations[k]["goal"][1] - xy[1]))
+                    d = math.hypot(self.R.locations[best]["goal"][0] - xy[0], self.R.locations[best]["goal"][1] - xy[1])
+                    if d <= 15.0 and best != self.cur_key:
+                        with self.lock:
+                            self.cur_key = best
+                            self.seg_from = best
+                        self.info(f"start stop from position: {self.kname(best)} ({d:.1f} m)")
         dt = 0.0 if self.last_tick is None else min(now - self.last_tick, 2.0)
         self.last_tick = now
         with self.lock:
@@ -729,6 +759,8 @@ class ShuttleCore:
         self.log_pose(now)
         if state == "ESTOP":
             return
+        if state == "HALTED":
+            self.check_halt_clear(now)
         if self.P.UTURN_GATE:                  # 물체가 얼마나 서 있었는지 늘 세어 둠 (주차 차 판단용)
             self.cur_objs = self.B.objects()
             self.track_objects(self.cur_objs, dt)
@@ -780,6 +812,12 @@ class ShuttleCore:
         xy = self.pose_xy()
         if xy is None:
             return
+        if getattr(self.P, "DIRECT_LEGS", "none") == "all" and self.goal_key:   # [sungju 12/16l]
+            if not hasattr(self, "xy_hit"):
+                self.xy_hit = set()
+            for j, (x, y, _) in enumerate(self.P.DIRECT_XY.get(f"{self.cur_key}-{self.goal_key}", [])):
+                if math.hypot(x - xy[0], y - xy[1]) <= 12.0:
+                    self.xy_hit.add((self.cur_key, self.goal_key, round(self.leg_start_odo, 1), j))
         for i, k in enumerate(self.leg_stops):
             if k in self.passed:
                 continue
@@ -983,7 +1021,12 @@ class ShuttleCore:
             o["_key"] = key
             rec = self.obj_still.get(key)
             if rec is None:
-                rec = self.obj_still[key] = {"still": 0.0, "seen": now}
+                inh = 0.0   # [sungju 12/15 re-ID] clustering gives a still object a new id -> inherit still time
+                for r0 in self.obj_still.values():
+                    if "x" in r0 and math.hypot(r0["x"] - o["x"], r0["y"] - o["y"]) < 1.5:
+                        inh = max(inh, r0["still"])
+                rec = self.obj_still[key] = {"still": inh, "seen": now}
+            rec["x"], rec["y"] = o["x"], o["y"]
             if o.get("speed", 0.0) < self.P.UTURN_STILL_SPEED:
                 rec["still"] += dt
             else:
@@ -1085,6 +1128,9 @@ class ShuttleCore:
                 g["warned"] = True
                 self.alert = f'{self.uname(u)} 앞에서 {P.UTURN_MAX_WAIT_SEC:.0f}초째 대기 (움직이는 물체): 원격 확인 필요'
                 self.warn(self.alert)
+        g["seen_t"] = (g.get("seen_t", 0.0) + dt) if judged else 0.0   # [sungju 12/16o] debounce cluster flicker
+        if judged and not self.hold_on and g["seen_t"] < getattr(P, "UTURN_SEEN_SEC", 0.5):
+            judged = []
         if judged:
             g["clear_t"] = 0.0
             why = ', '.join(sorted({w for _, w, _ in judged}))
@@ -1391,13 +1437,36 @@ class ShuttleCore:
         return True
 
     def halt(self, retry_job, msg=None):
+        ctl = self.B.control_state() or {}
+        blocked = ctl.get("state") in ("HOLD", "EMERGENCY", "BRAKE")
         with self.lock:
             self.retry_job = retry_job
             if self.estop:
                 return
             self.state = "HALTED"
-        self.error(msg or '출발하지 못해 멈췄습니다. Autoware 상태를 확인한 뒤 재시도(retry)하세요.')
-        self.log_event('halt', self.cur_key)
+            self.halt_by_safety = blocked            # 안전 감시가 앞 물체로 붙잡고 있어서 못 떠남 -> 풀리면 저절로 다시 시도
+            self.halt_clear_t = None
+        if blocked:
+            self.error(f'출발하지 못해 멈췄습니다. 안전 감시가 정지를 유지하고 있습니다 ({ctl.get("reason", "")}). '
+                       '앞을 막은 물체가 치워지면 저절로 다시 출발합니다.')
+        else:
+            self.error(msg or '출발하지 못해 멈췄습니다. Autoware 상태를 확인한 뒤 재시도(retry)하세요.')
+        self.log_event('halt', self.cur_key, by_safety=blocked, ctl=ctl.get("reason"))
+
+    def check_halt_clear(self, now):
+        """안전 감시 때문에 멈춘 뒤, 감시가 3초 넘게 풀려 있으면 재시도"""
+        if self.state != "HALTED" or not getattr(self, "halt_by_safety", False) or self.retry_job is None:
+            return
+        ctl = self.B.control_state() or {}
+        if ctl.get("state") in ("HOLD", "EMERGENCY", "BRAKE"):
+            self.halt_clear_t = None
+            return
+        if self.halt_clear_t is None:
+            self.halt_clear_t = now
+        elif now - self.halt_clear_t >= 3.0:
+            self.halt_by_safety = False
+            self.info('앞이 비어 다시 출발해 봅니다.')
+            self.retry()
 
     def retry(self):
         with self.lock:

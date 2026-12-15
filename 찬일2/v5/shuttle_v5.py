@@ -42,6 +42,9 @@ def params_from_env():
             kw[name] = ENV("SHUTTLE_" + name) != "0"
     if kw.get("IDLE_HOME") in ("", "none", "None"):
         kw["IDLE_HOME"] = None
+    if ENV("SHUTTLE_DIRECT_LEGS") is not None:   # [sungju 12/15j] e.g. "4-6,3-6" ; "" = no shortcuts
+        dv = ENV("SHUTTLE_DIRECT_LEGS").strip()   # [sungju 12/15k] all / none / "4-6,3-6"
+        kw["DIRECT_LEGS"] = dv if dv in ("all", "none") else {tuple(x.split("-")) for x in dv.split(",") if "-" in x}
     kw["IDLE_PARK"] = load_park()
     return Params(**kw)
 

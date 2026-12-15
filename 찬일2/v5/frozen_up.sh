@@ -17,7 +17,7 @@ S='source /opt/autoware/setup.bash;'; TAG=${1:-demo}; mkdir -p $I/logs/s59
 SPAWN=${SPAWN_OVR:-381.359,-888.625,0.30,0.0,0.0,-144.18}   # 정문 안쪽 승강장 (CARLA 좌표 = 노선 1번 목표, run_frozen.sh 와 같음)
 MAP_COMPOSE=${MAP_COMPOSE:-$I/config/s96c_v33zb_map.override.yaml}; MAP_PATH=${MAP_PATH:-/home/aw/s96c_maps3zb/OpenDriveMap}
 XODR=${XODR:-$C/map/maps/v326/cbnu_campus_v326.xodr}
-VEH_COMPOSE=${VEH_COMPOSE:-$I/config/s90e_sprinter_brmap.override.yaml}
+VEH_COMPOSE=${VEH_COMPOSE:-$(cd "$(dirname "$0")" && pwd)/config/autoware/v5_sprinter_cw.override.yaml}   # [12/16] 성주: 규민 s90e_sprinter_brmap + 횡단보도·차선변경 UNKNOWN 무시. 예전 것: VEH_COMPOSE=$I/config/s90e_sprinter_brmap.override.yaml
 PERCEPTION=${PERCEPTION:-gt}
 for f in $MAP_COMPOSE $XODR $VEH_COMPOSE $T/s59_aw_up.sh; do
   [ -f "$f" ] || { echo "없음: $f  -> 규민 handoff2·3·4 를 ~/campus_mobility_sim 에 복사했는지 확인 (handoff4 docs/handoff/README.md)"; exit 1; }
@@ -46,9 +46,17 @@ else
   if [ "${WORLD:-0}" = 1 ]; then   # 규민 run_frozen.sh world 와 같은 레이어
     W=$I/logs/handoff; mkdir -p $W; LS=$W/layers_state.json; rm -f $LS
     $PY $C/map/scripts/place_campus_layers_s66.py --layers ground,trees --repr 나 --seed 49 --ground-mesh Plane --mesh-sizes $C/map/docs/logs/s51_bench/mesh_sizes.json --xodr $XODR --trees-layout $C/map/data/layers_v414/trees_layout_s90f.csv --layout $C/map/data/layers_v417/buildings_layout_v417.csv --layout2 $C/map/data/layers_v417/buildings_layout_tier2_v417.csv --state $LS
-    $PY $C/docs/handoff/tools/c_layers.py --file $C/map/data/layers_v414/layers_v414.json --tag v414_$TAG --skip deco_pit,deco_walk
+    $PY $C/docs/handoff/tools/c_layers.py --file $C/map/data/layers_v414/layers_v414.json --tag v414_$TAG --skip deco_pit,deco_walk$([ -n "$TOUR" ] && echo ,deco_gate)   # [sungju 12/16q] tour: gate comes with facades
     $PY $C/docs/handoff/tools/c_layers.py --file $C/map/data/layers_v417/layers_v417_ground.json --tag v417_$TAG
-    $PY $C/docs/handoff/tools/c_layers.py --file $C/map/data/layers_v50/layers_v50.json --layers bld50 --tag bld_$TAG
+    if [ -n "$TOUR" ]; then   # [sungju 12/16q] Gyumin presentation world (facades + decorations)
+      if [ "$TOUR" = 16 ]; then BL=bld51_base,r01_B,r02_B,r03_B,r04_B,r05_B,r06_B,r07_B,r08_B,r09_B,r10_B,r11_B,r12_B,r13_B,r14_B,r15_B,r16_B,gate_B
+      else BL=bld51_base,r01_B,r02_B,r03_A,r04_A,r05_A,r06_A,r07_B,r08_A,r09_A,r10_A,r11_A,r12_A,r13_A,r14_A,r15_A,r16_A,gate_B; fi
+      echo "[2/5] tour world TOUR=$TOUR (facades + 957 decorations)"
+      $PY $C/docs/handoff/tools/c_layers.py --file $C/map/data/layers_v51b/layers_v51b.json --layers $BL --tag bld51_$TAG
+      $PY $C/docs/handoff/tools/c_layers.py --file $C/map/data/layers_v51f/layers_v51f_extra.json --tag ext51f_$TAG
+    else
+      $PY $C/docs/handoff/tools/c_layers.py --file $C/map/data/layers_v50/layers_v50.json --layers bld50 --tag bld_$TAG
+    fi
   fi
 fi
 

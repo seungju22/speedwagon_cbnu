@@ -91,7 +91,7 @@ class CarlaProps:
         if w is not None:
             self.actors.append(w)
             w.apply_control(self.carla.WalkerControl(direction=self.carla.Vector3D(-r.x, -r.y, 0.0), speed=speed))
-            self.log(f"  CARLA 보행자: 자차 앞 {d:.0f} m 오른쪽 {side:.0f} m 에서 길을 건넘 ({speed} m/s)")
+            self.log(f"  CARLA 보행자: 자차 앞 {d:.0f} m 오른쪽 {side:.0f} m 에서 길을 건넘 ({speed * 3.6:.0f} km/h)")
         return w
 
     def gap(self, actor):
@@ -248,7 +248,7 @@ class Demo:
             bp = world.get_blueprint_library().find("vehicle.audi.a2")
             bp.set_attribute("role_name", "scenario_oncoming")
             car, dist, t_prev = None, 0.0, None
-            log(f"  맞은편 차 준비: road {start_wp.road_id} lane {start_wp.lane_id}, 길 {len(path)} m, 셔틀이 유턴 {TRIGGER:.0f} m 앞에 오면 {SPEED} m/s 로 출발")
+            log(f"  맞은편 차 준비: road {start_wp.road_id} lane {start_wp.lane_id}, 길 {len(path)} m, 셔틀이 유턴 {TRIGGER:.0f} m 앞에 오면 {SPEED * 3.6:.0f} km/h 로 출발")
             while not stop_evt.is_set():
                 snap = world.wait_for_tick(10.0)
                 t_now = snap.timestamp.elapsed_seconds
@@ -372,7 +372,7 @@ class Demo:
             time.sleep(0.5)
         self.result("3b 장애물 사라진 뒤 재출발 (경로 다시 걸기 없이)", (self.state() or {}).get("speed", 0) > 0.5 and not stuck)
         time.sleep(15)
-        self.sv("inject cross 25 3 1.4")
+        self.sv("inject cross 25 3 5")
         s = self.wait(lambda s: s["speed"] > 0.5, 45, "보행자 지나간 뒤 주행")
         self.result("3c 건너는 보행자 지나간 뒤 계속 주행", s is not None)
         s = self.wait(self.dwell("5"), 900, "도서관 북문 정차")
@@ -415,7 +415,7 @@ class Demo:
         self.cmd("close")
         self.wait(lambda s: s["state"] != "DWELL", 15, "문 닫힘")
         st = self.state() or {}
-        self.say(f"  문열림 누르기 직전: 상태 {st.get('state')} 속도 {st.get('speed', 0):.2f} m/s")
+        self.say(f"  문열림 누르기 직전: 상태 {st.get('state')} 속도 {st.get('speed', 0) * 3.6:.1f} km/h")
         self.cmd("open")                                   # 문 닫고 떠나려는 순간 문열림
         time.sleep(0.5)
         msgs = [m.get("text", "") for m in ((self.state(since=0) or {}).get("msgs") or []) if isinstance(m, dict)]

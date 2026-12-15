@@ -32,9 +32,9 @@ CARLA 로 옮길 때 바꾸는 곳: ROS 연결부(아래 SupervisorNode)의 입�
 
 명령 (토픽 /safety_supervisor/cmd, std_msgs/String):
   enable on|off                   감시 켜기/끄기(끄면 판단과 로그만 하고 제한은 내보내지 않음)
-  inject cross S LAT [SPEED]      경로 S m 앞, 옆 LAT m(왼쪽 +)에 보행자 생성, 경로 쪽으로 SPEED m/s(기본 1.4)로 횡단
+  inject cross S LAT [SPEED]      경로 S m 앞, 옆 LAT m(왼쪽 +)에 보행자 생성, 경로 쪽으로 SPEED km/h(기본 5)로 횡단
   inject static S [LAT]           경로 S m 앞에 정지 장애물
-  inject walk S LAT VLON          경로 S m 앞에서 경로를 따라 VLON m/s 로 걷는 보행자(음수면 마주 오기)
+  inject walk S LAT VLON          경로 S m 앞에서 경로를 따라 VLON km/h 로 걷는 보행자(음수면 마주 오기)
   inject clear                    가상 객체 전부 제거
   set KEY VALUE                   파라미터 변경 (예: set a_lat 1.2)
   status                          현재 상태 한 줄 출력
@@ -331,6 +331,26 @@ class Supervisor:
                         cand.append((t * vpl / veff, t, vpl * t, False))
                         break
                     t += 0.2
+            if o.src == "cam":
+                cand = []         # [sungju 12/15e] camera-only position is rough: never brake on it, only slow down
+            # [sungju 12/15] person (camera label) near the road ahead: slow down early even if not walking toward us
+            if o.cls == "pedestrian" and getattr(o, "cam", False) and so > s_e and abs(lo) - ext_lat <= c.get("ped_zone", 4.0):
+                g0 = so - s_e - c["front_offset"] - ext_lon
+                if 0.0 < g0 <= c.get("ped_look", 25.0):
+                    pcap = min(c.get("ped_kmh", 10.0) / 3.6, worst[1])
+                    if worst[0] < 1 or (worst[0] == 1 and pcap < worst[1]):
+                        worst = (1, pcap, float("inf"), g0, o.id)
+                    # [sungju 12/15g] person inside the lane, or walking toward it: plan a gentle stop ped_stand before
+                    vlat = -o.vx * math.sin(hd) + o.vy * math.cos(hd)
+                    toward = lo * vlat < 0 and abs(vlat) > 0.3
+                    # [sungju 12/15h] camera-only person already inside the lane also gets the gentle stop
+                    if (o.src == "real" and (abs(lo) - ext_lat <= hw or (toward and abs(lo) - ext_lat <= c.get("ped_near", 3.0)))) \
+                            or (o.src == "cam" and abs(lo) - ext_lat <= hw):
+                        ps = c.get("ped_stand", 6.0)
+                        scap = min(pcap, math.sqrt(2.0 * c.get("ped_a", 0.8) * max(g0 - ps, 0.0)))
+                        geff = g0 - (ps - c["standoff"])
+                        if worst[0] < 2 or (worst[0] == 2 and scap < worst[1]):
+                            worst = (2, scap, float("inf"), geff, o.id)
             for ttc_r, ttc, gap, in_lane in cand:
                 gap = max(gap, 0.0)
                 stop_d = max(gap - c["standoff"], 0.0)
@@ -472,6 +492,136 @@ class Supervisor:
 # ======================================================================
 # ROS 2 연결부 (CARLA 로 옮길 때 이 부분만 교체)
 # ======================================================================
+class VelEst:
+    """[sungju 12/15] clustering objects come with 0 m/s and changing ids: associate by position, fit velocity"""
+    def __init__(self, win_s=1.0, gate=1.5, keep_s=0.6, min_span=0.5, min_disp=0.5, min_v=0.6):
+        self.tr = []
+        self.win_s, self.gate, self.keep_s = win_s, gate, keep_s
+        self.min_span, self.min_disp, self.min_v = min_span, min_disp, min_v
+
+    def update(self, objs, now):
+        self.tr = [t for t in self.tr if now - t["last"] < self.keep_s]
+        used = set()
+        for o in objs:
+            best, bd = None, self.gate
+            for i, t in enumerate(self.tr):
+                if i in used:
+                    continue
+                _, lx, ly = t["h"][-1]
+                d = math.hypot(o.x - lx, o.y - ly)
+                if d < bd:
+                    best, bd = i, d
+            if best is None:
+                self.tr.append({"h": [(now, o.x, o.y)], "last": now})
+                used.add(len(self.tr) - 1)
+                continue
+            used.add(best)
+            t = self.tr[best]
+            t["h"].append((now, o.x, o.y))
+            t["last"] = now
+            t["h"] = [h for h in t["h"] if now - h[0] <= self.win_s]
+            if math.hypot(o.vx, o.vy) > 0.2:
+                continue
+            h = t["h"]
+            span = h[-1][0] - h[0][0]
+            if len(h) < 4 or span < self.min_span:
+                continue
+            if math.hypot(h[-1][1] - h[0][1], h[-1][2] - h[0][2]) < self.min_disp:
+                continue
+            tm = sum(e[0] for e in h) / len(h)
+            xm = sum(e[1] for e in h) / len(h)
+            ym = sum(e[2] for e in h) / len(h)
+            stt = sum((e[0] - tm) ** 2 for e in h)
+            vx = sum((e[0] - tm) * (e[1] - xm) for e in h) / stt
+            vy = sum((e[0] - tm) * (e[2] - ym) for e in h) / stt
+            if math.hypot(vx, vy) >= self.min_v:
+                o.vx, o.vy = vx, vy
+        return objs
+
+
+class CamFusion:
+    """[sungju 12/15] give LiDAR objects a class from the front camera (cam_yolo.py -> UDP JSON with bearings)"""
+    MAP = {"person": "pedestrian", "bicycle": "bicycle", "motorcycle": "motorcycle",
+           "car": "car", "bus": "bus", "truck": "truck"}
+
+    def __init__(self, port=47555, cam_fwd=4.3, max_age=0.5, keep_s=1.5, tol_deg=3.0):
+        import socket
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.sock.bind(("127.0.0.1", port))
+        self.sock.setblocking(False)
+        self.cam_fwd, self.max_age, self.keep_s, self.tol = cam_fwd, max_age, keep_s, tol_deg
+        self.dets, self.t_det, self.labels, self.n_msg, self.ann = [], -1e9, [], 0, {}
+
+    def poll(self, now):
+        while True:
+            try:
+                data = self.sock.recv(65535)
+            except (BlockingIOError, OSError):
+                break
+            try:
+                self.dets = json.loads(data.decode()).get("dets", [])
+                self.t_det = now
+                self.n_msg += 1
+            except ValueError:
+                pass
+
+    def apply(self, objs, ego, now):
+        self.poll(now)
+        x, y, yaw, _ = ego
+        c, s = math.cos(yaw), math.sin(yaw)
+        cx, cy = x + self.cam_fwd * c, y + self.cam_fwd * s
+        new = []
+        if now - self.t_det < self.max_age:
+            geo = []
+            for o in objs:
+                dx, dy = o.x - cx, o.y - cy
+                fwd, lat = dx * c + dy * s, -dx * s + dy * c
+                if fwd > 0.5:
+                    geo.append((o, fwd, math.degrees(math.atan2(lat, fwd)), math.degrees(math.atan2(o.r, fwd))))
+            for d in self.dets:
+                cls = self.MAP.get(d.get("cls"))
+                if cls is None:
+                    continue
+                best = None
+                for o, fwd, b, w in geo:
+                    if d.get("d") and abs(fwd - d["d"]) > max(3.0, 0.35 * d["d"]):
+                        continue          # [sungju 12/15e] camera ground distance must roughly agree
+                    if d["b_r"] - self.tol - w <= b <= d["b_l"] + self.tol + w:
+                        if best is None or fwd < best[1]:
+                            best = (o, fwd)
+                if best is None and cls == "pedestrian" and d.get("d") and d["d"] < 40.0:
+                    rb = math.radians(d["b_c"])
+                    f2, l2 = d["d"] * math.cos(rb), d["d"] * math.sin(rb)
+                    co = Obj(id="cam%d" % len(new), x=cx + f2 * c - l2 * s, y=cy + f2 * s + l2 * c,
+                             r=0.4, cls="pedestrian", src="cam")
+                    co.cam = True
+                    objs.append(co)
+                    if now - self.ann.get("cam", -1e9) > 30.0:
+                        self.ann["cam"] = now
+                        new.append(("cam-only", "pedestrian d=%.1fm" % d["d"]))
+                if best is not None:
+                    o = best[0]
+                    if o.cls == "unknown":
+                        o.cls = cls
+                        o.cam = True
+                        if now - self.ann.get(o.id, -1e9) > 30.0:
+                            self.ann[o.id] = now
+                            new.append((o.id, cls))
+                    self.labels.append((o.x, o.y, cls, now))
+        self.labels = [l for l in self.labels if now - l[3] < self.keep_s]
+        for o in objs:
+            if o.cls != "unknown":
+                continue
+            for lx, ly, lc, lt in reversed(self.labels):
+                if math.hypot(o.x - lx, o.y - ly) < 1.5:
+                    o.cls = lc
+                    o.cam = True
+                    self.labels.append((o.x, o.y, lc, lt))
+                    break
+        return new
+
+
 def run_ros():
     try:
         import rclpy
@@ -514,6 +664,8 @@ def run_ros():
             self.active = False        # 우리가 제한을 걸고 있는가
             self.last_pub = (None, 0.0)
             self.gate_estop = False
+            self.contact_latch = None          # [sungju 12/15] contact suspected -> stop until operator 'clear'
+            self.hold_gap = 1e9
             self.hold = False          # 서 있는 장애물 앞에서 정지를 유지하는가(기어서 통과 방지)
             self.t0 = time.monotonic()
 
@@ -588,6 +740,23 @@ def run_ros():
                 out.append(Obj(id=bytes(po.object_id.uuid).hex()[:6], x=p.position.x, y=p.position.y,
                                vx=vx, vy=vy, r=r, cls=LABEL.get(lab, "unknown"), src="real",
                                yaw=yaw, hl=max(0.5 * max(dims.x, dims.y), 0.3), wd=max(0.5 * min(dims.x, dims.y), 0.3)))
+            if not hasattr(self, "vest"):
+                self.vest = VelEst()
+                self.sup.c.setdefault("vel_est", 1)
+            if self.sup.c.get("vel_est", 1):
+                self.vest.update(out, time.monotonic())
+            if not hasattr(self, "camf"):
+                self.camf = None
+                try:
+                    self.camf = CamFusion()
+                    self.get_logger().info("[CAM] listening for camera detections on udp 127.0.0.1:47555")
+                except OSError as e:
+                    self.get_logger().warn(f"[CAM] fusion off: {e}")
+                for k, v in (("ped_zone", 4.0), ("ped_look", 35.0), ("ped_kmh", 7.0), ("cam_fusion", 1), ("ped_stand", 7.5), ("ped_a", 0.6)):
+                    self.sup.c.setdefault(k, v)
+            if self.camf is not None and self.ego is not None and self.sup.c.get("cam_fusion", 1):
+                for oid, cls in self.camf.apply(out, self.ego, time.monotonic()):
+                    self.event("CAM", f"{oid} -> {cls}")
             self.real_objs = out
 
         def on_judge(self, m):            # [통합]
@@ -628,6 +797,9 @@ def run_ros():
                     else:
                         self.sup.c[a[1]] = type(self.sup.c[a[1]])(float(a[2]))
                         self.say(f"{a[1]} = {self.sup.c[a[1]]}")
+                elif a[0] == "clear":
+                    self.event("LATCH", f"OFF by operator (was: {self.contact_latch})")
+                    self.contact_latch = None
                 elif a[0] == "params":
                     self.say(json.dumps(self.sup.c, ensure_ascii=False))
                 elif a[0] == "status":
@@ -652,14 +824,14 @@ def run_ros():
             n = len(self.virtual) + 1
             if a[0] == "cross":
                 lat = float(a[2])
-                sp = float(a[3]) if len(a) > 3 else 1.4
+                sp = (float(a[3]) if len(a) > 3 else 5.0) / 3.6     # 입력 km/h -> m/s
                 sg = -1.0 if lat > 0 else 1.0
                 o = Obj(f"v{n}", px + nx * lat, py + ny * lat, sg * nx * sp, sg * ny * sp, 0.4, "pedestrian", "virtual")
             elif a[0] == "static":
                 lat = float(a[2]) if len(a) > 2 else 0.0
                 o = Obj(f"v{n}", px + nx * lat, py + ny * lat, 0.0, 0.0, 0.6, "pedestrian", "virtual")
             elif a[0] == "walk":
-                lat, vl = float(a[2]), float(a[3])
+                lat, vl = float(a[2]), float(a[3]) / 3.6              # 입력 km/h -> m/s
                 o = Obj(f"v{n}", px + nx * lat, py + ny * lat, math.cos(hd) * vl, math.sin(hd) * vl, 0.4, "pedestrian", "virtual")
             else:
                 self.say("inject cross|static|walk|clear")
@@ -691,8 +863,9 @@ def run_ros():
             m.sender = "safety_supervisor"
             if strong:
                 try:
-                    m.constraints.min_acceleration = -4.0
-                    m.constraints.min_jerk = -6.0
+                    acc = getattr(self, "_acc", 4.0)
+                    m.constraints.min_acceleration = -acc
+                    m.constraints.min_jerk = -6.0 if acc >= 3.5 else -3.0
                     m.constraints.max_jerk = 6.0
                     m.use_constraints = True
                 except AttributeError:
@@ -746,6 +919,14 @@ def run_ros():
             jh_kmh, jh_gate = self.jhold.cap(self.ego[3])
             safety_kmh = cap_kmh if self.enabled else 1e9
             cap_kmh = min(safety_kmh, pol_kmh, 1e9 if jh_kmh is None else jh_kmh)
+            if self.contact_latch and self.enabled:
+                cap_kmh = 0.0
+            # [sungju 12/15f] BRAKE: allow only the decel that is really needed (x1.4), 1.0..4.0 m/s2.
+            # EMERGENCY and judgement hold keep the old hard limit (4.0)
+            sd = max(d.gap - self.sup.c["standoff"], 0.1)
+            areq = self.ego[3] ** 2 / (2.0 * sd) if d.gap < 1e8 else 0.0
+            # [sungju 12/16o] judgement hold (U-turn wait) stops gently; EMERGENCY stays hard
+            self._acc = 4.0 if d.tier >= 3 else (1.5 if (jh_kmh is not None and d.tier < 2) else min(4.0, max(1.2, 1.5 * areq)))
             pub_kmh = None
             if True:      # [통합] 감시 OFF 여도 운행 정책·판단 요청은 내보냄 (원본: if self.enabled)
                 if cap_kmh < self.sup.c["free_kmh"]:
@@ -760,13 +941,25 @@ def run_ros():
                 # 정지 유지(hold): 회랑 안 물체 앞 standoff+1.5 m 이내에서 느리게 서면 장애물이 사라질 때까지 정지를 유지한다.
                 # (속도 제한 0 만으로는 Autoware 가 0.3 m/s 로 기어가 물체를 통과해 버린다)
                 c = self.sup.c
-                if self.enabled and d.tier >= 2 and d.gap <= c["standoff"] + 1.5 and self.ego[3] < 1.5 and not self.hold:
+                was_hold = self.hold
+                if self.enabled and d.tier >= 2 and d.gap <= c["standoff"] + 1.5 and self.ego[3] < c.get("hold_v", 0.5) and not self.hold:
                     self.hold = True
+                    self.hold_gap = d.gap
                     self.event("HOLD", f"ON {d.obj} gap={d.gap:.1f}m")
-                if self.hold and (d.tier < 1 or d.gap > c["standoff"] + 4.0):
+                if self.hold and (d.tier < 2 or d.gap > c["standoff"] + 4.0):   # [sungju 12/15i] CAUTION is not a stop reason
                     self.hold = False
                     self.event("HOLD", "OFF 장애물이 회랑을 벗어남")
-                want_estop = (self.enabled and ((d.hard and self.ego[3] > 0.3) or self.hold)) or jh_gate   # [통합] jh_gate
+                if self.hold:
+                    self.hold_gap = min(self.hold_gap, d.gap)
+                # [sungju 12/15] contact latch: hit while moving, or object vanished right at the bumper
+                if self.enabled and self.contact_latch is None:
+                    if (d.tier == 3 or self.hold) and d.gap <= c.get("contact_gap", 0.5) and self.ego[3] > 0.5:
+                        self.contact_latch = f"hit {d.obj} gap={d.gap:.1f}m v={self.ego[3] * 3.6:.1f}km/h"
+                    elif was_hold and not self.hold and self.hold_gap <= c.get("vanish_gap", 0.4):
+                        self.contact_latch = f"vanished at bumper ({self.hold_gap:.1f}m)"
+                    if self.contact_latch:
+                        self.event("LATCH", "ON contact suspected: " + self.contact_latch + " -> check, then cmd 'clear'")
+                want_estop = (self.enabled and ((d.hard and self.ego[3] > 0.3) or self.hold or bool(self.contact_latch))) or jh_gate   # [통합] jh_gate
                 self.set_gate_estop(want_estop)
                 if not want_estop and self.gate_estop and self.ego[3] < 0.05:
                     self.set_gate_estop(False)
@@ -793,7 +986,10 @@ def run_ros():
 
         def pub_safety_state(self):       # [통합]
             m = String()
-            m.data = json.dumps(safety_state(self.sup.last, self.hold, self.jhold, self.enabled), ensure_ascii=False)
+            st = safety_state(self.sup.last, self.hold, self.jhold, self.enabled)
+            if self.contact_latch and self.enabled:
+                st = {"state": "HOLD", "reason": "CONTACT? operator check: " + self.contact_latch}
+            m.data = json.dumps(st, ensure_ascii=False)
             self.pub_state.publish(m)
 
         def pub_stat(self):

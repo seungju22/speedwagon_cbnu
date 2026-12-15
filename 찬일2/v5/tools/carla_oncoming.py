@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """CARLA 시연 장면: 셔틀이 도서관 모서리 유턴에 다가오면 맞은편 차로에서 차가 다가오게 한다 (유턴 대기 판단 시연).
 
-    ~/campus_mobility_sim/.venv-carla/bin/python 찬일2/v5/tools/carla_oncoming.py [--trigger 45] [--speed 4] [--repeat 1]
+    ~/campus_mobility_sim/.venv-carla/bin/python 찬일2/v5/tools/carla_oncoming.py [--trigger 45] [--speed 14] [--repeat 1]
 
 - 자차 = role_name ego_vehicle (Autoware CARLA 브리지가 만든 차, 규민 scenario 스크립트와 같음)
 - 자차가 유턴 들어가는 점에서 --trigger m 안에 오면, 유턴 나오는 점이 있는 차로(맞은편 안쪽 차로)의 --back m 뒤에 차를 만들어
-  --speed m/s 로 유턴 자리 쪽으로 몰고, 유턴 자리를 지나 --pass m 가면 지움
+  --speed km/h 로 유턴 자리 쪽으로 몰고, 유턴 자리를 지나 --pass m 가면 지움
 - 차 모는 방법: CARLA BasicAgent(PythonAPI/carla/agents, 차선을 따라감). 못 불러오면 일정 속도(직선)로
 - 지도 좌표 (x, y) -> CARLA (x, -y), 방향 yaw -> -yaw (규민 ped_tool 과 같음)
 - 브리지가 동기 모드로 틱을 돌리는 동안 따로 띄움 (wait_for_tick 으로 따라감). 끝: Ctrl+C 또는 --timeout
@@ -52,7 +52,7 @@ def main():
     ap.add_argument("--trigger", type=float, default=45.0, help="자차가 유턴 들어가는 점에서 이만큼 안이면 차를 만듦 (m)")
     ap.add_argument("--back", type=float, default=35.0, help="유턴 나오는 점에서 이만큼 뒤(맞은편 차로 위쪽)에 만듦 (m)")
     ap.add_argument("--pass", dest="pass_m", type=float, default=40.0, help="유턴 자리를 지나 이만큼 가면 지움 (m)")
-    ap.add_argument("--speed", type=float, default=4.0, help="m/s (4 = 14 km/h)")
+    ap.add_argument("--speed", type=float, default=14.0, help="km/h (안에서 m/s 로 바꿔 CARLA 에 넣음)")
     ap.add_argument("--repeat", type=int, default=1, help="몇 번 할지 (자차가 다시 유턴에 올 때마다)")
     ap.add_argument("--bp", default="vehicle.audi.a2")
     ap.add_argument("--timeout", type=float, default=3600.0)
@@ -90,11 +90,11 @@ def main():
                         print("만들 자리가 막혀 있음, 다음 틱에 다시")
                         continue
                     if Agent is not None:
-                        agent = Agent(car, target_speed=a.speed * 3.6,
+                        agent = Agent(car, target_speed=a.speed,
                                       opt_dict={"ignore_traffic_lights": True, "ignore_stop_signs": True})
                         agent.set_destination(end_wp.transform.location)
                     else:
-                        car.enable_constant_velocity(carla.Vector3D(a.speed, 0.0, 0.0))   # 차 앞쪽으로
+                        car.enable_constant_velocity(carla.Vector3D(a.speed / 3.6, 0.0, 0.0))   # 차 앞쪽으로
                     armed = False
                     print(f"[{time.strftime('%H:%M:%S')}] 맞은편 차 출발 (자차-유턴 {d_ego:.1f} m)")
                 elif not armed and d_ego > a.trigger + 30:

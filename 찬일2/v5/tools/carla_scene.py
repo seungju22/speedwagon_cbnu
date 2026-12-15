@@ -36,7 +36,8 @@ select{width:auto} table{width:100%;border-collapse:collapse;font-size:13px} td,
 <h1>CARLA 장면 패널</h1><p class="s">자차 <b>앞 범퍼에서</b> 차로를 따라 <b>d m 앞</b>에 넣습니다. 넣은 것은 CARLA 화면에 보이고 인지·판단이 실제로 반응합니다. <span id="ego"></span></p>
 <div class="card">
  <div class="row"><label>거리 d <input id="d" type="number" value="30" min="5" max="120"> m</label>
-  <label>속도 <input id="v" type="number" value="1.4" step="0.1" min="0.2" max="12"> m/s</label>
+  <label>속도 <input id="v" type="number" value="5" step="1" min="1" max="43"> km/h</label>
+  <span style="font-size:12px;color:#7d868f">(보행자 기본 5 km/h · 앞차는 7 km/h 이하면 11, 맞은편 차는 14 · 킥보드는 5 km/h 이하면 11 km/h 로 넣음)</span>
   <label>옆 <input id="side" type="number" value="4" step="0.5" min="1" max="10"> m</label>
   <label><input id="auto" type="checkbox" checked style="width:auto"> 다 건넌 보행자·지나간 차 자동으로 지움</label></div>
  <div class="row"><b style="width:70px">차</b>
@@ -58,15 +59,15 @@ select{width:auto} table{width:100%;border-collapse:collapse;font-size:13px} td,
  <div class="row"><button class="red" onclick="rm('last')">마지막 것 빼기</button><button class="red" onclick="rm('all')">전부 빼기</button></div>
  <div id="msg"></div>
 </div>
-<div class="card"><table><thead><tr><th>#</th><th>무엇</th><th>자차와 거리</th><th>속도</th><th></th></tr></thead><tbody id="list"></tbody></table></div>
+<div class="card"><table><thead><tr><th>#</th><th>무엇</th><th>자차와 거리</th><th>속도 (km/h)</th><th></th></tr></thead><tbody id="list"></tbody></table></div>
 <script>
 const $=id=>document.getElementById(id);
 async function post(u,b){const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});return r.json();}
-async function add(kind){const r=await post("/api/add",{kind,d:+$("d").value,v:+$("v").value,side:+$("side").value,auto:$("auto").checked});$("msg").textContent=r.msg;refresh();}
+async function add(kind){const r=await post("/api/add",{kind,d:+$("d").value,v:+$("v").value/3.6,side:+$("side").value,auto:$("auto").checked});$("msg").textContent=r.msg;refresh();}
 async function rm(id){const r=await post("/api/remove",{id});$("msg").textContent=r.msg;refresh();}
 async function refresh(){try{const s=await (await fetch("/api/list",{cache:"no-store"})).json();
- $("ego").textContent=s.ego?`자차 ${s.ego.speed.toFixed(1)} m/s`:"(자차 없음: ego_vehicle 을 못 찾음)";
- $("list").innerHTML=s.items.map(a=>`<tr><td>${a.id}</td><td>${a.name}</td><td>${a.gap==null?"-":a.gap.toFixed(0)+" m"}</td><td>${a.speed.toFixed(1)}</td><td><button onclick="rm(${a.id})">빼기</button></td></tr>`).join("")||'<tr><td colspan=5 style="color:#7d868f">넣은 것 없음</td></tr>';}catch(e){}}
+ $("ego").textContent=s.ego?`자차 ${(s.ego.speed*3.6).toFixed(0)} km/h`:"(자차 없음: ego_vehicle 을 못 찾음)";
+ $("list").innerHTML=s.items.map(a=>`<tr><td>${a.id}</td><td>${a.name}</td><td>${a.gap==null?"-":a.gap.toFixed(0)+" m"}</td><td>${(a.speed*3.6).toFixed(0)}</td><td><button onclick="rm(${a.id})">빼기</button></td></tr>`).join("")||'<tr><td colspan=5 style="color:#7d868f">넣은 것 없음</td></tr>';}catch(e){}}
 setInterval(refresh,1000);refresh();
 </script></html>"""
 
@@ -191,7 +192,7 @@ class Scene:
             a.set_simulate_physics(True)
             a.enable_constant_velocity(carla.Vector3D(speed, 0.0, 0.0))     # 인지 쪽 속도 값용 (위치는 아래 loop 가 맞춤)
             it = self.keep(name, [a], {"path": path, "s": 0.0, "v": speed, "auto": auto})
-            return f"#{it['id']} {name}: 자차 앞 {d:.0f} m 에서 {speed:.1f} m/s"
+            return f"#{it['id']} {name}: 자차 앞 {d:.0f} m 에서 {speed * 3.6:.0f} km/h"
         if kind in ("bike_stand", "bike_lead"):
             # CARLA 0.9.15 에 킥보드가 없어 자전거로 대신함 (인지 종류 BICYCLE, 정답 인지는 35 m 안에서 잡음)
             BIKE = ["vehicle.bh.crossbike", "vehicle.diamondback.century", "vehicle.gazelle.omafiets"]
@@ -213,7 +214,7 @@ class Scene:
                 return "자리에 다른 것이 있어 못 넣음 (거리를 바꿔 보세요)"
             a.enable_constant_velocity(carla.Vector3D(speed, 0.0, 0.0))
             it = self.keep("앞에 가는 킥보드(자전거)", [a], {"path": path, "s": 0.0, "v": speed, "auto": auto, "off": k})
-            return f"#{it['id']} 킥보드(자전거): 자차 앞 {d:.0f} m 에서 같은 방향 {speed:.1f} m/s ({speed * 3.6:.0f} km/h), 차로 오른쪽"
+            return f"#{it['id']} 킥보드(자전거): 자차 앞 {d:.0f} m 에서 같은 방향 {speed * 3.6:.0f} km/h, 차로 오른쪽"
         if kind in ("ped_cross_r", "ped_cross_l", "ped_stand"):
             r = tf.get_right_vector()
             sgn = 1.0 if kind == "ped_cross_r" else -1.0
@@ -229,7 +230,7 @@ class Scene:
             a.apply_control(carla.WalkerControl(direction=dirv, speed=max(0.2, v)))
             it = self.keep("건너는 보행자 (" + ("오른쪽" if sgn > 0 else "왼쪽") + "에서)", [a],
                            {"walk": True, "start": loc, "far": 2 * side, "auto": auto, "done_t": None})
-            return f"#{it['id']} 보행자: 자차 앞 {d:.0f} m, {'오른쪽' if sgn > 0 else '왼쪽'} {side:.0f} m 에서 {v:.1f} m/s 로 건넘"
+            return f"#{it['id']} 보행자: 자차 앞 {d:.0f} m, {'오른쪽' if sgn > 0 else '왼쪽'} {side:.0f} m 에서 {v * 3.6:.0f} km/h 로 건넘"
         if kind in ("cone", "box", "cones3"):
             names = (["static.prop.trafficcone01", "static.prop.constructioncone", "static.prop.trafficcone02"]
                      if kind != "box" else ["static.prop.box01", "static.prop.box02", "static.prop.cardboardbox"])
@@ -362,8 +363,17 @@ def main():
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(b)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("Access-Control-Allow-Origin", "*")      # 버튼 패널(다른 포트)에서 바로 부르게
             self.end_headers()
             self.wfile.write(b)
+
+        def do_OPTIONS(self):                       # 버튼 패널의 POST(JSON) 사전 확인
+            self.send_response(204)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Access-Control-Max-Age", "600")
+            self.end_headers()
 
         def do_GET(self):
             if self.path in ("/", "/index.html"):

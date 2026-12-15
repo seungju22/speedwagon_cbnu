@@ -58,6 +58,7 @@ from .stops import yaw_to_q
 ROUTE_SET_TIMEOUT_SEC = 8.0
 ENGAGE_RETRIES = 5
 ENGAGE_RETRY_SEC = 2.0
+AUTO_READY_WAIT_SEC = 10.0   # 전환 요청 전에 is_autonomous_mode_available 을 기다리는 최대 시간
 STATIONARY_WAIT_SEC = 5.0
 STATIONARY_SPEED = 0.05
 RS_NAME = {RouteState.UNSET: "UNSET", RouteState.SET: "SET", RouteState.ARRIVED: "ARRIVED",
@@ -102,6 +103,7 @@ class RosBackend:
             self.objects_ok = False
         self._rs = None
         self._op = None
+        self._auto_ok = None
         self._pose = None
         self._speed = 0.0
         self._odo = 0.0
@@ -139,6 +141,7 @@ class RosBackend:
 
     def _op_cb(self, msg):
         self._op = msg.mode
+        self._auto_ok = getattr(msg, "is_autonomous_mode_available", None)   # Autoware 가 지금 자율주행 전환을 받아 줄 수 있는지
 
     def _odom_cb(self, msg):
         p = msg.pose.pose.position
@@ -313,6 +316,19 @@ class RosBackend:
             t0 = time.time()       # Autoware 는 차가 완전히 서 있어야 전환을 받아 준다
             while self._speed > STATIONARY_SPEED and time.time() - t0 < STATIONARY_WAIT_SEC:
                 time.sleep(0.1)
+            # 경로를 건 직전에는 궤적이 아직 안 나와 '전환 불가'일 수 있음 (긴 구간·경유점 구간일수록 늦음, 12/15 양성재 -> 후문)
+            # -> Autoware 가 전환 가능하다고 알릴 때까지 기다린 뒤 요청
+            t1 = time.time()
+            while self._auto_ok is False and time.time() - t1 < AUTO_READY_WAIT_SEC and not aborted():
+                time.sleep(0.2)
+            if self._auto_ok is False:
+                self.log("warn", f'Autoware 가 아직 자율주행 전환 불가 상태입니다 ({AUTO_READY_WAIT_SEC:.0f}초 기다림). '
+                                 '궤적이 안 나오거나, 차가 경로에서 벗어나 있거나, 비상정지가 걸려 있을 수 있습니다.')
+                if self._traj_t is None or time.time() - self._traj_t > 5.0:
+                    # 규민 handoff_planning 10절: 새 경로를 받는 순간 behavior_planning_container 가 죽는 일이 있음(exit -6 RCLError)
+                    self.log("error", '경로 계획 출력(궤적)이 5초 넘게 없습니다. 새 경로를 받다가 Autoware 계획 컨테이너가 '
+                                      '죽었을 수 있습니다(규민 기록: behavior_planning_container). CARLA 는 두고 Autoware 만 '
+                                      '다시 띄운 뒤 재시도하세요.')
             if aborted():
                 return False
             res = self.call(self.cli_auto, ChangeOperationMode.Request(),

@@ -716,3 +716,21 @@ def test_follow_bike_stops_suddenly():
     s, gaps = _lead_trial(3.0, stop_after=20)
     assert s.B.speed() < 0.05
     assert min(gaps) > 2.5                          # 앞 자전거가 갑자기 서도 안 닿음
+
+
+def test_halt_by_safety_retries_when_clear():
+    """안전 감시가 앞 물체로 붙잡아 출발 실패 -> 물체가 치워지면 저절로 다시 출발"""
+    s = mk()
+    s.cmd("call", "2")
+    assert until_dwell(s, "2")
+    s.B.control = {"state": "HOLD", "reason": "BRAKE:car1 gap=2.0m"}
+    s.B.fail_depart = 1
+    s.cmd("dest", "3")
+    s.cmd("close")
+    s.run(10, until=lambda s: s.core.state == "HALTED")
+    assert s.state == "HALTED" and s.core.halt_by_safety
+    assert "치워지면" in msgs(s, 1)[0]
+    s.run(5)
+    assert s.state == "HALTED"                      # 아직 붙잡혀 있음
+    s.B.control = {"state": "CRUISE", "reason": ""}
+    assert until_dwell(s, "3", 300)
