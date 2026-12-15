@@ -64,6 +64,7 @@ class MockBackend:
         self.route_lost_at = []              # [t] 이 시각에 경로가 사라짐
         self.scripted_objects = []           # objects() 설명 참고
         self.extra_objects = []              # 2대 운행: 다른 셔틀 (fleet.py 가 채움)
+        self.lead_objects = []               # 노선을 따라 같은 방향으로 가는 물체 {"s0","v","t0","t1","cls","id"} (킥보드 등)
         self.ext_hold = False                # 2대 운행: 같은 승강장 양보 (fleet.py 가 켬)
         self.calls = []                      # 받은 명령 기록 (시험용)
         self.control = None                  # 가짜 제어 상태 {"state": "HOLD", "reason": "보행자"} (성주 safety_supervisor 흉내)
@@ -157,6 +158,15 @@ class MockBackend:
                 q.update(x=o["x"] + o["vx"] * dt_, y=o["y"] + o["vy"] * dt_, vx=o["vx"], vy=o["vy"],
                          speed=math.hypot(o["vx"], o["vy"]))
             out.append(q)
+        for o in self.lead_objects:
+            if not (o["t0"] <= t < o["t1"]):
+                continue
+            ts = min(t, o.get("stop_t", 1e18))          # stop_t 뒤로는 그 자리에 섬 (갑자기 서는 앞 물체 시험)
+            v = o["v"] if t < o.get("stop_t", 1e18) else 0.0
+            x, y, yaw = self.xy_at(o["s0"] + o["v"] * (ts - o["t0"]))
+            r = math.radians(yaw)
+            out.append({"id": o["id"], "cls": o["cls"], "x": x, "y": y, "vx": v * math.cos(r),
+                        "vy": v * math.sin(r), "speed": v})
         return out + list(self.extra_objects)
 
     def control_state(self):

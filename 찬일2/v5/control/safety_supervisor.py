@@ -75,6 +75,12 @@ CFG = dict(
     stall_s=15.0,         # 고착 경고 시간
     stop_radius=15.0,     # 도착 기록용 정류장 탐색 반경(m)
     use_gate_estop=1,     # EMERGENCY 때 게이트 비상정지 서비스 사용
+    # [통합] 앞에서 같은 방향으로 가는 물체(자전거·킥보드·차) 뒤따라가기 (12/15)
+    follow=1,             # 1이면 앞 물체의 실시간 속도로 간격을 두고 따라감 (0이면 원래대로 정지 곡선만)
+    follow_min_v=0.8,     # 이보다 빠르게 같은 방향으로 가야 '앞에서 가는 물체'로 봄 (m/s, 걷는 사람 0.8~1.4 는 제외하려면 올림)
+    follow_headway=1.5,   # 원하는 간격 = standoff + headway x 앞 물체 속도 (s)
+    follow_gain=0.4,      # 간격 차이 -> 속도 보정 (1/s)
+    follow_a=1.0,         # 앞 물체가 이 감속도로 서도 부딪히지 않게 남길 거리 계산용 (m/s^2)
 )
 TIERS = ["CRUISE", "CAUTION", "BRAKE", "EMERGENCY"]
 
@@ -296,6 +302,7 @@ class Supervisor:
         t_caution, t_brake = c["t_caution"] * hyst, c["t_brake"] * (1.3 if self.last.tier >= 2 else 1.0)
         worst = (0, 1e9, float("inf"), float("inf"), "")   # tier, cap, ttc, gap, id
         self._hard = False
+        self._follow = None                # [통합] 따라가는 물체 (id, 속도, 간격, 원하는 간격)
         for o in objs:
             if math.hypot(o.x - x, o.y - y) > 80.0:
                 continue
@@ -313,21 +320,40 @@ class Supervisor:
                 ext_lat = ext_lon = o.r
             if abs(lo) - ext_lat <= hw and so > s_e:
                 gap = so - s_e - c["front_offset"] - ext_lon
-                cand.append((gap / max(veff - vo_al, 0.1), gap / max(vpl - vo_al, 0.1), gap))
+                cand.append((gap / max(veff - vo_al, 0.1), gap / max(vpl - vo_al, 0.1), gap, True))
             # (b) 움직이는 객체: 앞으로 horizon 안에 내 앞범퍼 경로와 만나는가
-            if math.hypot(o.vx, o.vy) > 0.2:
+            leading = bool(cand) and c.get("follow") and vo_al >= c["follow_min_v"]   # [통합] 앞에서 같은 방향: (a) 로만 판단
+            if math.hypot(o.vx, o.vy) > 0.2 and not leading:
                 t = 0.2
                 while t <= c["horizon"]:
                     ex, ey, _ = path.at(s_e + c["front_offset"] + vpl * t)
                     if math.hypot(o.x + o.vx * t - ex, o.y + o.vy * t - ey) < hw + o.r:
-                        cand.append((t * vpl / veff, t, vpl * t))
+                        cand.append((t * vpl / veff, t, vpl * t, False))
                         break
                     t += 0.2
-            for ttc_r, ttc, gap in cand:
+            for ttc_r, ttc, gap, in_lane in cand:
                 gap = max(gap, 0.0)
                 stop_d = max(gap - c["standoff"], 0.0)
                 a_req = v * v / (2.0 * max(stop_d, 0.1))
-                if ttc_r <= c["t_emerg"] or a_req > c["a_emerg_req"] or (gap < c["standoff"] * 0.6 and v > 0.3):
+                # [통합] 같은 방향으로 가는 물체(자전거·킥보드·차) 뒤따라가기: 실시간 속도로 간격 두고 따라감 (12/15)
+                # 원래 판단은 "앞 물체가 지금 선다"고 보고 v_plan(4 m/s) 바닥으로 TTC 를 재서, 천천히 가는 자전거 뒤에서는
+                # BRAKE 로 떨어져 간격이 standoff 근처로 좁아짐 -> 상대 속도로 TTC 를 재고, 원하는 간격을 맞추는 속도로 따라감
+                follow_case = c.get("follow") and in_lane and vo_al >= c["follow_min_v"]
+                if follow_case:
+                    ttc_rel = gap / max(v - vo_al, 0.1)
+                    lead_stop = vo_al * vo_al / (2.0 * c["follow_a"])
+                    safe = math.sqrt(2.0 * c["a_comf"] * max(gap - c["standoff"] + lead_stop, 0.0))
+                    want = c["standoff"] + c["follow_headway"] * vo_al
+                    if ttc_rel <= c["t_emerg"] or (gap < c["standoff"] * 0.6 and v > 0.3):
+                        tier, cap = 3, 0.0
+                        self._hard = True
+                    elif ttc_rel <= t_brake or gap < c["standoff"]:
+                        tier, cap = 2, min(safe, max(0.0, vo_al - 0.5))
+                    else:
+                        tier = 1 if gap < want + 5.0 else 0
+                        cap = min(safe, max(0.0, vo_al + c["follow_gain"] * (gap - want)))
+                    self._follow = (o.id, vo_al, gap, want)
+                elif ttc_r <= c["t_emerg"] or a_req > c["a_emerg_req"] or (gap < c["standoff"] * 0.6 and v > 0.3):
                     tier, cap = 3, 0.0
                     if ttc_r <= c["t_emerg"] or (gap < c["standoff"] * 0.6 and v > 0.3):
                         self._hard = True
@@ -368,8 +394,12 @@ class Supervisor:
         d.s_e, d.n_obj, d.ttc, d.gap, d.obj = s_e, len(objs), ttc, gap, oid
         d.tier, d.cap = tier, cap
         d.hard = self._hard and tier == 3
-        if tier > 0:
-            reasons.append(f"{TIERS[tier]}:{oid} ttc={ttc:.1f}s gap={gap:.1f}m")
+        fo = getattr(self, "_follow", None)
+        if tier > 0 or (fo and fo[0] == oid):
+            if fo and fo[0] == oid:                # [통합] 따라가는 중이면 그렇게 적음 (판단 쪽 정지 이유·패널 표시)
+                reasons.append(f"FOLLOW:{oid} v={fo[1] * 3.6:.0f}km/h gap={fo[2]:.1f}m want={fo[3]:.1f}m")
+            else:
+                reasons.append(f"{TIERS[tier]}:{oid} ttc={ttc:.1f}s gap={gap:.1f}m")
 
         if not no_path:
             d.curve_cap = path.curvature_cap(s_e, c["a_lat"], c["a_comf"], c["curve_look"], c["curve_min_kmh"] / 3.6)

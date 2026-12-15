@@ -33,7 +33,7 @@ label{font-size:13px;color:#b9c1c8} input,select{width:64px;background:#111417;c
 select{width:auto} table{width:100%;border-collapse:collapse;font-size:13px} td,th{padding:5px;border-bottom:1px solid #2f353c;text-align:left}
 #msg{font-size:13px;color:#ffd75a;min-height:18px}
 </style>
-<h1>CARLA 장면 패널</h1><p class="s">자차 차로를 따라 <b>d m 앞</b>에 넣습니다. 넣은 것은 CARLA 화면에 보이고 인지·판단이 실제로 반응합니다. <span id="ego"></span></p>
+<h1>CARLA 장면 패널</h1><p class="s">자차 <b>앞 범퍼에서</b> 차로를 따라 <b>d m 앞</b>에 넣습니다. 넣은 것은 CARLA 화면에 보이고 인지·판단이 실제로 반응합니다. <span id="ego"></span></p>
 <div class="card">
  <div class="row"><label>거리 d <input id="d" type="number" value="30" min="5" max="120"> m</label>
   <label>속도 <input id="v" type="number" value="1.4" step="0.1" min="0.2" max="12"> m/s</label>
@@ -50,6 +50,8 @@ select{width:auto} table{width:100%;border-collapse:collapse;font-size:13px} td,
   <button onclick="add('ped_cross_l')">왼쪽에서 건넘</button>
   <button onclick="add('ped_stand')">차로에 서 있음</button></div>
  <div class="row"><b style="width:70px">소품</b>
+  <button onclick="add('bike_stand')">킥보드(자전거) 서 있음</button>
+  <button onclick="add('bike_lead')">앞에 킥보드(자전거) 감</button>
   <button onclick="add('cone')">콘</button>
   <button onclick="add('box')">상자</button>
   <button onclick="add('cones3')">콘 3개 (차로 막기)</button></div>
@@ -94,10 +96,13 @@ class Scene:
         return self.map.get_waypoint(e.get_location(), project_to_road=True, lane_type=carla.LaneType.Driving)
 
     def ahead(self, d):
+        """자차 앞 범퍼에서 차로를 따라 d m (CARLA 차 위치는 차체 가운데라 반 길이를 더함)"""
         wp = self.ego_wp()
         if wp is None:
             return None
-        nx = wp.next(max(1.0, d))
+        e = self.ego()
+        half = e.bounding_box.extent.x if e is not None else 3.0
+        nx = wp.next(max(1.0, d + half))
         return nx[0] if nx else None
 
     def opposite(self, wp):
@@ -187,6 +192,28 @@ class Scene:
             a.enable_constant_velocity(carla.Vector3D(speed, 0.0, 0.0))     # 인지 쪽 속도 값용 (위치는 아래 loop 가 맞춤)
             it = self.keep(name, [a], {"path": path, "s": 0.0, "v": speed, "auto": auto})
             return f"#{it['id']} {name}: 자차 앞 {d:.0f} m 에서 {speed:.1f} m/s"
+        if kind in ("bike_stand", "bike_lead"):
+            # CARLA 0.9.15 에 킥보드가 없어 자전거로 대신함 (인지 종류 BICYCLE, 정답 인지는 35 m 안에서 잡음)
+            BIKE = ["vehicle.bh.crossbike", "vehicle.diamondback.century", "vehicle.gazelle.omafiets"]
+            r = tf.get_right_vector()
+            k = max(0.5, wp.lane_width / 2 - 0.8)               # 차로 오른쪽으로 붙임 (킥보드는 보통 길가로 감)
+            if kind == "bike_stand":
+                loc = tf.location + carla.Location(x=r.x * k, y=r.y * k, z=0.3)
+                a = self.spawn(BIKE, "scenario_bike", carla.Transform(loc, tf.rotation))
+                if a is None:
+                    return "자리에 다른 것이 있어 못 넣음 (거리를 바꿔 보세요)"
+                a.apply_control(carla.VehicleControl(hand_brake=True, brake=1.0))
+                it = self.keep("서 있는 킥보드(자전거)", [a])
+                return f"#{it['id']} 킥보드(자전거): 자차 앞 {d:.0f} m 차로 오른쪽에 서 있음"
+            path = self.lane_path(wp, 400.0)
+            speed = v if v > 1.5 else 3.0
+            t0 = carla.Transform(path[0].transform.location + carla.Location(x=r.x * k, y=r.y * k, z=0.5), path[0].transform.rotation)
+            a = self.spawn(BIKE, "scenario_bike", t0)
+            if a is None:
+                return "자리에 다른 것이 있어 못 넣음 (거리를 바꿔 보세요)"
+            a.enable_constant_velocity(carla.Vector3D(speed, 0.0, 0.0))
+            it = self.keep("앞에 가는 킥보드(자전거)", [a], {"path": path, "s": 0.0, "v": speed, "auto": auto, "off": k})
+            return f"#{it['id']} 킥보드(자전거): 자차 앞 {d:.0f} m 에서 같은 방향 {speed:.1f} m/s ({speed * 3.6:.0f} km/h), 차로 오른쪽"
         if kind in ("ped_cross_r", "ped_cross_l", "ped_stand"):
             r = tf.get_right_vector()
             sgn = 1.0 if kind == "ped_cross_r" else -1.0
@@ -289,7 +316,10 @@ class Scene:
                             it["mover"] = None
                         continue
                     w = mv["path"][i].transform
-                    a.set_transform(carla.Transform(w.location + carla.Location(z=0.1), w.rotation))
+                    k = mv.get("off", 0.0)
+                    rv = w.get_right_vector() if k else None
+                    loc = w.location + (carla.Location(x=rv.x * k, y=rv.y * k, z=0.1) if k else carla.Location(z=0.1))
+                    a.set_transform(carla.Transform(loc, w.rotation))          # 차로 따라감 (킥보드는 오른쪽으로 붙어서)
                 for it in gone:
                     self.destroy(it)
                     if it in self.items:

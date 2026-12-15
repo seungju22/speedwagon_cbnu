@@ -685,3 +685,34 @@ def test_reopen_when_real_stop_is_off_target():
     s.core.goal_xy = lambda k: (gx + 5.0, gy) if k == "2" else real(k)
     s.cmd("open")
     assert s.state == "DWELL" and s.core.dwell_key == "2"
+
+
+def _lead_trial(v, stop_after=None):
+    s = Sim(Params(IDLE_MODE="stay"), control=True)
+    s.cmd("call", "3")
+    s.run(200, until=lambda s: s.B.speed() > 4.1)
+    t = s.clock.now()
+    o = {"id": "bike", "cls": "bicycle", "s0": s.B.s_now() + 4.676 + 15.0, "v": v, "t0": t, "t1": t + 300}
+    if stop_after:
+        o["stop_t"] = t + stop_after
+    s.B.lead_objects.append(o)
+    gaps = []
+    for _ in range(600):
+        s.run(0.1)
+        ts = min(s.clock.now(), o.get("stop_t", 1e18))
+        gaps.append(o["s0"] + v * (ts - t) - (s.B.s_now() + 4.676))
+    return s, gaps
+
+
+def test_follow_bike_at_its_speed():
+    """앞에서 같은 방향으로 가는 자전거: 실시간 속도로 따라가고 간격 = 3 m + 1.5 초 x 속도 근처"""
+    s, gaps = _lead_trial(3.0)
+    assert abs(s.B.speed() - 3.0) < 0.3
+    assert 6.5 < gaps[-1] < 10.0
+    assert "FOLLOW" in (s.B.ctrl.state.get("reason") or "")
+
+
+def test_follow_bike_stops_suddenly():
+    s, gaps = _lead_trial(3.0, stop_after=20)
+    assert s.B.speed() < 0.05
+    assert min(gaps) > 2.5                          # 앞 자전거가 갑자기 서도 안 닿음

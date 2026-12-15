@@ -35,3 +35,15 @@ bash run_all.sh                                   # CARLA 위 (frozen_up.sh 뒤)
 2. 게이트 비상정지를 유턴 대기에 써도 되는지 (풀 때 자율주행이 그대로 이어지는지, MRM 이 안 걸리는지)
 3. `config/autoware_launch_control.patch` 의 1.9.0 override 판 (AEB 점군 입력 끔, 회피 정책 auto, 여유 0 등). 특히 **AEB 점군 끔**은 판단 쪽에서는 결정 못 함
 4. TTC·감속 값을 스프린터 기준으로 다시 (25쪽: 보행자 90% 검출 13 m ≈ 15 km/h 정지 거리 12.9 m)
+
+
+## 12/15 찬일 추가: 앞 물체 뒤따라가기 (`follow`, [통합] 표시)
+
+- 까닭: 원래 판단은 앞 물체가 "지금 선다"고 보고 TTC 를 v_plan(4 m/s) 바닥으로 재서, 천천히 가는 자전거 뒤에서는 BRAKE 로 떨어지고 간격이 standoff 근처까지 좁아짐
+- 바꾼 것 (`assess_objects`): 회랑 안(a)에 있고 같은 방향 `follow_min_v`(0.8 m/s) 넘게 가는 물체는
+  - 상대 속도 TTC(`gap / (v - vo_al)`)로 EMERGENCY(≤ t_emerg 또는 standoff x 0.6 안) / BRAKE(≤ t_brake 또는 standoff 안) 판단
+  - 그 밖에는 `cap = min(safe, vo_al + follow_gain x (gap - want))`, `want = standoff + follow_headway x vo_al`, `safe` = 앞 물체가 `follow_a`(1 m/s²)로 설 때 남는 거리로 편안히 설 수 있는 속도
+  - 이 물체는 (b) 이동 예측 충돌 판단에서 뺌 (같은 방향이면 늘 "만남"으로 나와 BRAKE 가 걸림)
+  - 이유 글자: `FOLLOW:<id> v=11km/h gap=7.8m want=7.5m`
+- 새 값: `follow=1, follow_min_v=0.8, follow_headway=1.5, follow_gain=0.4, follow_a=1.0`. `follow=0` 이면 원래와 같음
+- 성주 확인해 줄 것: 스프린터 실제 감속·제어 지연으로 headway·follow_a 가 괜찮은지, Autoware 쪽 앞차 따라가기와 겹칠 때 떨림이 없는지

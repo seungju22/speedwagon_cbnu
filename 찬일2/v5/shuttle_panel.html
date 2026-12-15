@@ -236,10 +236,12 @@
           <button data-act="disengage">자율주행 풀림</button>
           <button data-act="route_lost">경로 사라짐</button>
           <button data-act="fail_depart">다음 출발 실패</button></div>
-        <div>장애물 넣기 (경로 25 m 앞)
+        <div>장애물 넣기 (앞 범퍼에서 <input id="objD" type="number" value="25" min="2" max="80" style="width:48px"> m)
           <button data-act="obj_ped">차로에 선 보행자</button>
           <button data-act="obj_cross">건너는 보행자</button>
           <button data-act="obj_car">앞에 선 차</button>
+          <button data-act="obj_bike">킥보드 서 있음</button>
+          <button data-act="obj_bike_lead">앞에 킥보드 감 (11 km/h)</button>
           <button data-act="obj_clear">물체 다 지우기</button>
           <select id="objDur" title="선 보행자·차가 있는 시간"><option value="30">30초</option><option value="120">2분</option><option value="0">지울 때까지</option></select></div>
         <p>맞은편 차는 20초 동안 유턴 자리에 있다가 사라짐. 선 보행자·차는 고른 시간 뒤 사라짐(그동안 셔틀이 섬. 가짜 차는 핸들을 못 꺾어 비켜 가기는 CARLA 에서만 시험). 건너는 보행자는 비켜 갈 만하면 감속만 함. 성주 안전 감시(--control)가 켜져 있어야 반응</p>
@@ -517,7 +519,7 @@ async function sceneCheck() {   // 장면 패널이 떠 있는지 (응답만 보
   catch (e) { $("sceneStat").textContent = "안 떠 있음"; }
 }
 setInterval(sceneCheck, 5000);
-document.querySelectorAll("#simbox [data-act]").forEach(b => b.addEventListener("click", () => sim({ action: b.dataset.act, arg: b.dataset.arg, dur: +$("objDur").value })));
+document.querySelectorAll("#simbox [data-act]").forEach(b => b.addEventListener("click", () => sim({ action: b.dataset.act, arg: b.dataset.arg, dur: +$("objDur").value, d: +$("objD").value })));
 
 poll();
 setInterval(poll, 400);
