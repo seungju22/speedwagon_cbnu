@@ -2,7 +2,17 @@
 
 담당: 경로계획, 판단
 
-충북대 캠퍼스 자율주행 셔틀 프로젝트(speedwagon)의 셔틀 호출·운행 로직. Autoware Planning Simulator 위에서 동작하며 Autoware AD API만 사용한다 (ROS 2, rclpy).
+충북대 캠퍼스 자율주행 셔틀 프로젝트(speedwagon)의 셔틀 호출·운행 로직. Autoware AD API만 사용하므로 플래닝 시뮬레이터와 CARLA 위 Autoware 에서 같이 돈다 (ROS 2, rclpy).
+
+**최신은 `v5/`** (12/16 최종 판): 규민 동결 지도(v3.3zb) + 성주 안전 감시 v3_1216 통합, 최단 경로, 문 여닫는 2초, 대기 장소 정문, 하차벨 정리. 설명과 날짜별 변경 과정은 `v5/README.md` ("변경 과정").
+
+```bash
+# CARLA·Autoware 없이 해 보기
+cd 찬일2/v5 && python3 sim_panel.py --control      # 브라우저 http://localhost:8765
+# CARLA 위
+bash 찬일2/v5/frozen_up.sh      # 터미널 A
+bash 찬일2/v5/run_all.sh        # 터미널 B
+```
 
 ## 파일
 
@@ -11,8 +21,11 @@
 | `v2/` | `shuttle_v2_stopbutton.py` | Autoware 샘플 맵 (sample-map-planning) | 출발지 → 도착지 호출, 정류장 정차 + 정차 버튼 |
 | `v3/` | `shuttle_v2_loop6.py` | 팀 맵 `OpenDriveMap_v33d_loop` (순환 노선 v3.3d) | 순환 노선 + 정류장 호출 버튼 + 차 안 도착지 버튼 (중간발표 시연 버전) |
 | `v3/` | `shuttle_v2_loop7.py` | 위와 같음 | loop6 + 도착지 미입력 시 문 닫고 제자리 대기 |
-| `v4/` | `shuttle_v2_loop8.py` | 위와 같음 (정류장 6개) | loop7 + 버튼 GUI, 비상정지, 버튼 취소, 하차벨, 대기 장소 (**최신**) |
+| `v4/` | `shuttle_v2_loop8.py` | 위와 같음 (정류장 6개) | loop7 + 버튼 GUI, 비상정지, 버튼 취소, 하차벨, 대기 장소 |
 | `v4/` | `run_loop8.sh` | | loop8 실행 스크립트 (초기 위치 → GUI 라이브러리 → 실행) |
+| `v5/` | `shuttle_v5.py`, `run_all.sh`, `frozen_up.sh`, `sim_panel.py` | 동결 판 v3.3zb (승강장 v33k, 스프린터). 옛 v3.3d 도 됨 | loop8 두 판 합침 + 막힘 감지 + 유턴 판단 + 목표 앞 정지·계획 죽음 처리 + 성주 안전 감시 통합 + 가짜 시뮬레이터·시험·운행 방식 비교 + CARLA 자동 시연 + 관제 콘솔 패널 (**최신**, `v5/README.md`) |
+
+판 흐름: v2(11/9, 샘플 맵 호출) → v3 loop6·7(11/10~11, 팀 맵 순환, 중간발표) → v4 loop8(11/15, 버튼 창·비상정지·하차벨) → v5(11/21~12/16, 판단 분리·동결 지도·성주 통합·CARLA 검증). 날짜별 자세한 변경은 `v5/README.md` "변경 과정".
 
 ---
 
@@ -368,11 +381,12 @@ v2는 목표를 `/planning/mission_planning/goal` 토픽으로 보내고, 위치
 
 ## 향후 계획
 
-- ▼ 버튼에 양방향 운행 연결 (엘리베이터 SCAN 방식: 진행 방향 요청을 다 처리하면 회차)
-- 대기 칸 레인렛 추가 후 `IDLE_MODE = "park"`
-- 장애물 앞 정지 / 정차 차량 조건부 우회
-- 순환 / 호출 / 하이브리드 운행 비교 실험 (평균 대기 시간, 탑승 시간, 주행 거리)
-- CARLA 위에서 loop8 시연 영상
+v5 에서 한 것: 순환/호출 운행 비교 실험, 2대 반대 방향(▼ 버튼) 가짜 시뮬레이터, 정지 이유 구분(장애물 앞 정지는 성주 안전 감시).
+
+- CARLA 위에서 v5 (`frozen_up.sh` → `run_all.sh`) 실제 주행 확인 (`v5/README.md` "CARLA 에서 확인할 것")
+- 2대 운행: 반대 방향 노선 차체 검사·CARLA 확인 뒤 결정 (안 되면 1대)
+- 대기 칸: 지도에 주차 구역이 생기면 `IDLE_MODE = "park"` (후진 주차는 Autoware 주차 모드)
+- CARLA 시연 영상
 
 ## 변경 이력
 
@@ -381,3 +395,4 @@ v2는 목표를 `/planning/mission_planning/goal` 토픽으로 보내고, 위치
 - v3 loop6: 팀 맵(v3.3d 순환 노선)으로 전환, 순환 운행 + 정류장 호출 버튼 + 차 안 도착지 버튼, 주행 중 목표 앞당기기, RViz 마커 (중간발표 시연)
 - v3 loop7: 도착지 미입력 시 한 바퀴 대신 문 닫고 제자리 대기 (`NO_DEST_POLICY`)
 - v4 loop8: 정류장 6개(개성재), 버튼 GUI, 비상정지, 버튼 취소(취소돼도 이미 서면 문 한 번 열었다 닫음), 하차벨 분리(취소 가능), ▲▼ 호출 버튼, 대기 장소(`IDLE_MODE`), 실제 달린 거리로 도착 예상 시간, 도커 실행 스크립트
+- v5 (11/21~12/14): loop8 두 판 합침, 판단 로직 분리(ROS 없이 시험), 웹 패널, 막힘 감지, 유턴 판단, 2대 운행 후보, 스프린터 기본, 동결 지도(v3.3zb)·구간 경유점, 목표 앞 정지 = 도착, 계획 죽음 감지, 성주 v2 안전 감시 통합. 자세한 것은 `v5/README.md`
