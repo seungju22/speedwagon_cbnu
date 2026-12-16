@@ -1,63 +1,45 @@
-# 성주 / 셔틀 제어
+# 성주 / 제어 (안전 감시) · GitHub
 
-캠퍼스 셔틀(도서관, 정문, 후문)의 제어 노드. 호출을 받으면 픽업지로 이동해 탑승을 기다린 뒤 목적지로 이동한다. Autoware AD API만 사용한다.
+담당: 남성주. 셔틀 속도 정책, 정류장 정차, 안전 감시(앞을 따로 보고 속도를 묶거나 비상정지), 시연 도구, 저장소 관리.
 
-## 파일
-- `shuttle_node.py`: 셔틀 제어 노드 (ROS 2 Humble, rclpy)
+**최종 판 코드는 판단과 합친 통합판 [`찬일2/v5/control/safety_supervisor.py`](../찬일2/v5/control/safety_supervisor.py)** 이다.
+이 폴더에는 판마다의 원본·기록과, 최종 판을 돌리는 설정·도구([v4_final/](v4_final/README.md))가 있다.
 
-## 동작 흐름
-`IDLE → 픽업지로 이동 → 탑승 대기 → 목적지로 이동 → IDLE`
+## 판 흐름
 
-- 호출은 `/shuttle/command` 토픽(`std_msgs/String`)으로 받고, 대기열에 쌓여 순서대로 처리된다.
-- 이미 픽업지에 있으면 이동 없이 바로 탑승 대기로 넘어간다.
-- 새 경로를 설정하기 전에 기존 경로를 지운다.
+| 날짜 | 판 | 폴더 | 한 일 |
+|---|---|---|---|
+| 11/7 | v1 | [`shuttle_node.py`](shuttle_node.py) | 호출 → 픽업 → 탑승 대기 → 목적지. Autoware AD API만 씀(니시신주쿠 샘플 맵) |
+| 11/12 중간발표 (12/13 올림) | v2 | [`v2/`](v2/README.md) | 속도 정책(구간 상한, 정류장 접근 감속), 안전 감시 4단계 + 정지 유지(HOLD), 플래닝 시뮬레이터 검증 |
+| 12/14 | v2 + CARLA | [`v2/docs/carla_1214`](v2/docs/carla_1214/README.md) | CARLA 통합 시험 결과로 판단 막힘 타이머·감시 STALL·종료 오류 수정 |
+| 12/15~16 | v3_1216 | [`v3_1216/`](v3_1216/README.md) | 최단 경로, 카메라-라이다 합치기, 보행자 양보, 접촉 잠금, 횡단보도·차선 변경 Autoware 설정 |
+| 12/16 저녁~12/17 | **최종 (12/16r·s·t)** | 통합판 + [`v4_final/`](v4_final/README.md) | 아래 '최종 판에서 고친 것' |
 
-## 명령어
-| 명령 | 동작 |
+## 최종 판에서 고친 것 (12/16r · s · t)
+
+찬일 보고([`찬일2/v5/docs/issues/1216_control`](../찬일2/v5/docs/issues/1216_control/README.md))와 시연 녹화에서 나온 문제를 고쳤다.
+자세한 정리: [SUMMARY_1216t.md](../찬일2/v5/docs/issues/1216_control/SUMMARY_1216t.md)
+
+| 문제 | 고친 것 |
 |---|---|
-| `call <픽업지> <목적지>` | 호출 접수 |
-| `boarded` | 탑승 완료, 목적지로 출발 |
-| `pause` / `resume` | 일시정지 / 재개 |
-| `estop` / `estop_clear` | 비상정지 / 해제 |
-| `speed <km/h>` | 최대 속도 제한 변경 (0~30) |
-| `cancel` | 임무와 대기열 취소 |
-| `status` | 상태 출력 |
+| 차가 그대로 있는데 경로가 바뀌어 정지 유지가 풀림 | 멈추게 한 물체 자리를 기억해, 그대로 있으면 계속 정지 (12/16r) |
+| 옆 차로로 마주 지나가는 차에 비상정지 | 위치 변화로 속도를 직접 계산, 옆 틈이 있으면 10 km/h로만 줄임 (12/16r) |
+| 비켜 간 차·지나가는 차에 접촉 잠금 오발 | HOLD를 켜고 유지할 때 디바운스 전 단계와 그 물체의 간격만 씀, 정말 사라졌을 때만 잠금 (12/16s·t) |
+| 옆을 지나는 차에 헛멈춤 | 차를 원 대신 직사각형으로, 접촉은 차체끼리 실제 거리로 (12/16t) |
+| 유턴·급한 꺾임 앞에서 멈춘 뒤 영영 출발 못 함 | 막힘 풀기: 정지 이유가 Autoware '주행 가능 면 밖' 판정 하나뿐일 때만 잠깐 끄고 20 m 뒤 다시 켬 (12/16t) |
+| 새 경로를 받을 때 계획 컨테이너가 꺼짐 | behavior_planning을 단일 스레드로 띄움 (`v4_final/config`). 경로 40번 바꾸기 시험 0번 |
+| 길을 막고 안 비키는 사람 앞에서 계속 정지 | 비켜 가기: 8 m 앞에서 8 s 기다리고, 카메라로 맞은편 차로 약 70 m가 비어 있고 옆 공간이 있을 때만 Autoware side_shift로 12 km/h 우회. 안전하지 않으면 계속 기다림 (12/16t) |
 
-정차 장소: `library`, `front_gate`, `back_gate`
+시험: `cd 찬일2/v5 && python3 -m pytest -q tests` (안전 감시 관련 새 시험 28개 포함, 제어 오프라인 시험 47/47 통과)
 
-## 실행 방법
-터미널마다 환경 설정이 필요하다.
+## 시뮬레이션 쪽 (교내 생활)
 
-```bash
-export LD_LIBRARY_PATH=$(echo $LD_LIBRARY_PATH | tr ':' '\n' | grep -v acados | paste -sd:):/opt/acados/lib
-source /opt/ros/humble/setup.bash
-source ~/autoware/install/setup.bash
-```
+- [`찬일2/v5/tools/sj/campus_life.py`](../찬일2/v5/tools/sj/campus_life.py): 교내 차 6대·학생 20명
+- [`찬일2/v5/tools/sj/campus_walkers.py`](../찬일2/v5/tools/sj/campus_walkers.py): 이 지도에는 인도 차로가 없어, 학생이 차도 끝 1.2~2.2 m 밖 길가를 걷고 가끔만 직각으로 건너게 함
+- 교내 차는 셔틀이 자기 차로 가운데(옆 1.5 m 안)에 있을 때만 섬 (좁은 길에서 서로 기다리는 교착 방지)
 
-1. Autoware planning simulator 실행
+## 한계
 
-```bash
-ros2 launch autoware_launch planning_simulator.launch.xml \
-  map_path:=$HOME/autoware_map/nishishinjuku_autoware_map \
-  vehicle_model:=sample_vehicle sensor_model:=sample_sensor_kit \
-  planning_module_preset:=test
-```
-
-2. RViz에서 2D Pose Estimate로 차량 위치 지정
-3. 노드 실행: `python3 shuttle_node.py`
-4. 다른 터미널에서 명령 전송
-
-```bash
-ros2 topic pub --once /shuttle/command std_msgs/msg/String "{data: 'call library front_gate'}"
-ros2 topic pub --once /shuttle/command std_msgs/msg/String "{data: 'boarded'}"
-```
-
-## 확인한 것
-- planning simulator에서 3지점 순환(도서관 → 정문 → 후문 → 도서관) 3구간의 호출, 픽업, 탑승 대기, 이동, 하차 흐름을 확인했다.
-
-## 한계, 남은 일
-- 비상정지, 속도 변경, 정지 이벤트 감시는 시험 진행 중이다.
-- 정차 좌표(`STOPS`)는 니시신주쿠 샘플 맵 위의 임의 지점이다. 캠퍼스 맵이 준비되면 좌표만 교체한다.
-- AWSIM 연동은 하지 않았다 (개발 노트북에 NVIDIA GPU 없음).
-- 센서 기반 장애물 인식은 검증하지 못했다.
-- 한 구간에서 원인을 알 수 없는 정지가 한 번 관찰되었다.
+- 비켜 가기·막힘 풀기 중에는 Autoware '도로 밖' 판정을 안전 감시가 대신함. 실제 차에서는 사람이 지켜봐야 함
+- 맞은편 차로 확인은 앞 카메라 거리 추정(평지 가정)에 기댐. 카메라가 꺼지면 우회하지 않음
+- 시연은 정답 객체(gt) 인지로 함. 라이다 클러스터 인지에서는 다시 확인해야 함

@@ -56,13 +56,42 @@ class CarlaProps:
                      if v.attributes.get("role_name") == "ego_vehicle"), None)
 
     def ahead(self, d):
-        """자차 차로를 따라 d m 앞 지점 (차로 가운데)"""
+        """자차가 갈 길(Autoware 궤적)을 따라 d m 앞 지점의 차로 가운데. 궤적을 못 읽으면 CARLA 차로를 따라 d m 앞
+        (12/16t: CARLA 차로만 따라가면 갈림길에서 셔틀이 안 가는 차로에 세워짐)"""
         e = self.ego()
         if e is None:
             return None
+        xy = self.route_point(d)
+        if xy is not None:
+            wp = self.map.get_waypoint(self.carla.Location(x=xy[0], y=-xy[1], z=e.get_location().z),
+                                       project_to_road=True, lane_type=self.carla.LaneType.Driving)
+            if wp is not None:
+                return wp
         wp = self.map.get_waypoint(e.get_location(), project_to_road=True, lane_type=self.carla.LaneType.Driving)
         nx = wp.next(d)
         return nx[0] if nx else None
+
+    def route_point(self, d):
+        """12/16t /planning/trajectory 에서 셔틀 앞 d m 점 (지도 좌표). 궤적이 d 보다 짧으면 끝점 방향으로 늘림"""
+        try:
+            r = subprocess.run(["docker", "exec", "-u", "1000:1000", CT, "bash", "-c",
+                                "source /opt/autoware/setup.bash; timeout 4 ros2 topic echo --once /planning/trajectory"],
+                               capture_output=True, text=True, timeout=10)
+            import re
+            P = [(float(a), float(b)) for a, b in re.findall(r"position:\s*\n\s*x: ([-\d.e]+)\s*\n\s*y: ([-\d.e]+)", r.stdout)]
+            e = self.ego().get_location()
+            ex, ey = e.x, -e.y
+            i0 = min(range(len(P)), key=lambda i: math.hypot(P[i][0] - ex, P[i][1] - ey))
+            s = 0.0
+            for i in range(i0, len(P) - 1):
+                s += math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1])
+                if s >= d:
+                    return P[i + 1]
+            (x0, y0), (x1, y1) = P[-2], P[-1]
+            L = math.hypot(x1 - x0, y1 - y0) or 1.0
+            return (x1 + (x1 - x0) / L * (d - s), y1 + (y1 - y0) / L * (d - s))
+        except Exception:
+            return None
 
     def parked_car(self, d=30.0):
         wp = self.ahead(d)
@@ -93,6 +122,28 @@ class CarlaProps:
             w.apply_control(self.carla.WalkerControl(direction=self.carla.Vector3D(-r.x, -r.y, 0.0), speed=speed))
             self.log(f"  CARLA 보행자: 자차 앞 {d:.0f} m 오른쪽 {side:.0f} m 에서 길을 건넘 ({speed * 3.6:.0f} km/h)")
         return w
+
+    def standing_walker(self, d=35.0):
+        """12/16t 차로 가운데에 서서 안 비키는 사람 (우회 장면)"""
+        wp = self.ahead(d)
+        if wp is None:
+            return None
+        tf = wp.transform
+        bp = self.bps.find("walker.pedestrian.0001")
+        bp.set_attribute("role_name", "scenario_ped")
+        w = self.world.try_spawn_actor(bp, self.carla.Transform(tf.location + self.carla.Location(z=1.0), tf.rotation))
+        if w is not None:
+            self.actors.append(w)
+            self.log(f"  CARLA 보행자: 자차 앞 {d:.0f} m 차로 가운데에 서 있음 (안 비킴)")
+        return w
+
+    def behind_ego(self, actor, m=3.0):
+        """12/16t 물체가 셔틀 뒤로 m 넘게 빠졌는가"""
+        e = self.ego()
+        if e is None or actor is None or not actor.is_alive:
+            return False
+        tf = e.get_transform(); f = tf.get_forward_vector(); q = actor.get_location()
+        return (q.x - tf.location.x) * f.x + (q.y - tf.location.y) * f.y < -m
 
     def gap(self, actor):
         e = self.ego()
@@ -307,7 +358,11 @@ class Demo:
 
     def scene3_real(self, P):
         """CARLA 에 진짜 정지 차·건너는 보행자 (영상에 보임)"""
-        car = P.parked_car(30.0)
+        car, t0 = None, time.time()
+        while car is None and time.time() - t0 < 60:     # 12/16t: 교차로 등 자리 없으면 3 s 마다 다시
+            car = P.parked_car(30.0)
+            if car is None:
+                time.sleep(3.0)
         if car is None:
             self.result("3a CARLA 정지 차", False, "만들 자리 없음")
             return
@@ -339,6 +394,27 @@ class Demo:
         P.remove(w)
         s = self.wait(lambda s: s["speed"] > 0.5, 40, "보행자 지나간 뒤 주행")
         self.result("3c 건너는 보행자에 안 부딪치고 다시 주행", s is not None and gmin > 2.5, f"최소 간격(중심) {gmin:.1f} m")
+        # 12/16t 3d: 길을 막고 안 비키는 사람 -> 서서 기다렸다가, 안전하고 공간이 있으면 옆으로 비켜 지나감
+        time.sleep(12)
+        w = P.standing_walker(35.0)
+        if w is None:
+            self.result("3d 길 막은 사람: 기다렸다가 안전할 때 우회", False, "세울 자리 없음")
+            return
+        gmin, stopped, passed, t = 1e9, False, False, time.time()
+        while time.time() - t < 120:
+            g = P.gap(w)
+            if g is not None:
+                gmin = min(gmin, g)
+            s = self.state() or {}
+            if s.get("speed", 9) < 0.05 and g is not None and g < 20:
+                stopped = True
+            if P.behind_ego(w, 3.0):
+                passed = True
+                break
+            time.sleep(0.2)
+        P.remove(w)
+        self.result("3d 길 막은 사람: 기다렸다가 안전할 때 우회", stopped and passed and gmin > 1.5,
+                    f"섬 {stopped}, 지나감 {passed}, 최소 간격(중심) {gmin:.1f} m, {time.time() - t:.0f}s")
 
     def scene2_3(self):
         self.say("== 장면 2·3: 탑승, 도착지 도서관 북문 + 장애물·보행자")
@@ -347,10 +423,9 @@ class Demo:
             self.cmd("call", "2")
             self.wait(self.dwell("2"), 400, "양성재 정차")
         self.cmd("dest", "5")
-        # 후문(3) 근처를 지난 뒤 장애물
-        s = self.wait(lambda s: self.dist(s, STOPS["3"]) < 15 and s["state"] == "MOVING", 600, "후문 지나감")
-        self.result("2 T자 경유점 지나 후문까지", s is not None)
-        self.wait(lambda s: s["speed"] > 2.5 and self.dist(s, STOPS["3"]) > 40, 120, "후문 지나 속도 냄")
+        # 12/16t: 지금 노선은 양성재 -> 도서관 북문을 후문으로 돌지 않고 감 -> 양성재를 50 m 넘게 떠나 속도가 나면 장애물
+        s = self.wait(lambda s: s["state"] == "MOVING" and s["speed"] > 2.5 and self.dist(s, STOPS["2"]) > 50, 300, "양성재 떠나 속도 냄")
+        self.result("2 양성재 출발, 도서관 북문으로 주행", s is not None)
         P = self.props()
         if P is not None:
             self.scene3_real(P)

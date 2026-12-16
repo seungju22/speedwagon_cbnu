@@ -23,6 +23,8 @@ class SupervisorInLoop:
 
     def __init__(self, judge_fn=None, stops=None, enabled=True):
         self.sup = sv.Supervisor(stops=stops or sv.load_route_stops() or {})
+        self.sup.c["hold_v"] = 1.5          # 가짜 시뮬: 원래 이 노드 흉내의 HOLD 시작 속도
+        self.sup.enabled = enabled
         self.jhold = sv.JudgeHold()
         self.judge_fn = judge_fn            # () -> /shuttle/judgement/state 와 같은 dict
         self.enabled = enabled
@@ -56,11 +58,7 @@ class SupervisorInLoop:
         jh_kmh, jh_gate = self.jhold.cap(ego[3])
         safety_kmh = d.cap * 3.6 if self.enabled else 1e9
         cap_kmh = min(safety_kmh, pol_kmh, 1e9 if jh_kmh is None else jh_kmh)
-        c = self.sup.c
-        if self.enabled and d.tier >= 2 and d.gap <= c["standoff"] + 1.5 and ego[3] < 1.5 and not self.hold:
-            self.hold = True
-        if self.hold and (d.tier < 1 or d.gap > c["standoff"] + 4.0):
-            self.hold = False
+        self.hold = self.sup.hold          # [sungju 12/16r] HOLD 규칙은 Supervisor 하나 (물체 자리 기억, 1.5 s 연속 비면 해제)
         self.gate = (self.enabled and ((d.hard and ego[3] > 0.3) or self.hold)) or jh_gate
         self.cap_mps = 0.0 if self.gate else cap_kmh / 3.6
         self.state = sv.safety_state(d, self.hold, self.jhold, self.enabled)

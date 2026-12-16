@@ -81,7 +81,51 @@ CFG = dict(
     follow_headway=1.5,   # 원하는 간격 = standoff + headway x 앞 물체 속도 (s)
     follow_gain=0.4,      # 간격 차이 -> 속도 보정 (1/s)
     follow_a=1.0,         # 앞 물체가 이 감속도로 서도 부딪히지 않게 남길 거리 계산용 (m/s^2)
+    # [sungju 12/16r] 찬일 1216_control 보고 A·B
+    path_ext=15.0,        # 궤적 끝 너머를 끝 방향 직선으로 이만큼 늘려서 봄 (궤적이 짧아져도 앞 물체를 놓치지 않게)
+    near_box=1,           # 궤적과 상관없이 앞범퍼 앞 near_len m, 옆 half_width+margin 상자 안 물체는 정지 대상
+    near_len=6.0,
+    oncoming=1,           # 맞은편 차로로 마주 오는(또는 마주 보고 선) 차: 옆 틈이 있으면 CAUTION 만
+    oncoming_v=1.0,       # 진행 방향 반대로 이보다 빠르면 마주 오는 물체 (m/s)
+    oncoming_yaw_deg=150.0,  # 차 방향이 경로와 이만큼 이상 다르면 마주 보는 차 (속도 0 이어도)
+    oncoming_gap=0.1,     # 마주 오는 차: 옆 틈(m, 차체끼리)이 이 이상이면 비켜 지나감
+    oncoming_gap_static=0.3,  # 마주 보고 서 있는 차: 옆 틈 기준
+    hold_v=0.5,           # 이 속도 아래에서 정지 유지(HOLD) 시작 (m/s)
+    hold_keep_r=1.0,      # HOLD 건 물체가 이 안에 그대로 있으면 궤적이 바뀌어도 HOLD 유지 (m)
+    hold_pass_gap=1.0,    # ... 단, 새 궤적이 그 물체 옆을 이 틈 이상으로 지나가면 풀어도 됨 (m)
+    hold_clear_s=1.5,     # HOLD 해제는 막는 것이 이만큼 연속으로 없을 때만 (s)
+    contact_gap=1.0,      # 움직이는 중 이 간격 안에서 EMERGENCY/HOLD -> 접촉 의심 잠금 (원래 0.5)
+    vanish_gap=0.4,       # HOLD 중 범퍼 앞 이 간격 안 물체가 사라지면 접촉 의심
+    relatch_s=3.0,        # HOLD 해제 뒤 이 시간 안에 같은 자리 물체로 EMERGENCY -> 접촉 의심 잠금
+    # 12/16t 막힘 풀기: 급한 꺾임(유턴 등) 바로 앞에서 선 뒤 Autoware path_optimizer 가 'outside drivable area' 정지점을
+    # 셔틀 자리에 넣어 영영 못 떠나는 것(규민 handoff_planning 7·8절). 감시 쪽 정지 이유가 없을 때만 그 판정을 잠깐 끔
+    unstick=1,
+    unstick_after_s=4.0,  # 서 있고 감시 이유 없고 그 벽이 이만큼 이어지면 끔
+    unstick_move_m=20.0,  # 끈 뒤 이만큼 움직이면 다시 켬
+    unstick_max_s=60.0,   # ... 또는 이 시간이 지나면 다시 켬
+    # 12/16t 우회: 차로를 막고 안 비키는 사람(자전거·모르는 물체) -> 멀리 서서 기다렸다가, 오래 걸리고 안전하고 공간이 있을 때만
+    # Autoware side_shift 로 옆으로 옮겨 천천히 지나감. 안전하지 않거나 공간이 없으면 계속 기다림
+    bypass=1,
+    bypass_cls=("pedestrian", "bicycle", "unknown"),
+    bypass_v=1.6,         # 이보다 느린 것만 (서 있거나 천천히 걷는 사람)
+    bypass_stand=8.0,     # 막는 것 앞 이 거리(앞범퍼 기준)에서 서서 기다림 (비켜 갈 거리를 남김)
+    bypass_look_blk=25.0, # 이 안의 것만 '막는 것'으로 봄 (m, 앞범퍼 기준)
+    bypass_wait_s=8.0,    # 이만큼 기다려도 그대로면 우회 판단
+    bypass_retry_s=5.0,   # 안전하지 않거나 공간 없음 -> 이 간격으로 다시 판단
+    bypass_gap=1.0,       # 지나갈 때 차체끼리 옆 틈 (m)
+    bypass_max_off=3.2,   # 차로 가운데에서 이보다 많이 옮겨야 하면 '공간 없음'
+    bypass_max_off_right=0.8,  # 오른쪽(길가 쪽)으로는 차로 안에서만 (사람이 차로 왼쪽에 치우쳐 섰을 때)
+    bypass_look=50.0,     # 비킬 쪽 차로를 이만큼 앞까지 봄 (마주 오는 것)
+    bypass_clear_len=25.0,  # 비킬 쪽에 서 있는 다른 물체를 이만큼 앞까지 봄
+    bypass_kmh=12.0,      # 지나가는 속도 (맞은편 차로에 있는 시간을 줄임)
+    bypass_onc_v=5.6,     # 맞은편 차 최대 속도 가정 (m/s, 교내 20 km/h). 지나가는 동안 이 속도로 와도 만나지 않을 만큼 비어 있어야 우회
+    bypass_shift_s=2.0,   # 옆으로 옮기고 돌아오는 데 더 드는 시간 (s)
+    bypass_cam_range=75.0,  # 앞 카메라(YOLO)가 켜져 있으면 맞은편 차로를 이 거리까지 확인했다고 봄 (차가 안 보이면)
+    bypass_obj_range=35.0,  # 카메라가 꺼져 있으면 인지(정답 객체 차 35 m)로 확인한 거리까지만 -> 사실상 우회 안 함
+    bypass_cam_band=3.5,  # 카메라 차량이 비킬 자리에서 옆으로 이 안이면 맞은편 차로에 있는 것으로 봄 (m)
+    bypass_verify_s=8.0,  # 옮기기 요청 뒤 이 안에 Autoware 가 물체를 띄우는 경로를 내야 함 (못 내면 공간 없음으로 보고 다시 대기)
 )
+VEH = ("car", "bus", "truck", "motorcycle")
 TIERS = ["CRUISE", "CAUTION", "BRAKE", "EMERGENCY"]
 
 # [통합] 성주 shuttle_node 의 속도 정책 (km/h). 판단 상태를 보고 정함
@@ -226,6 +270,13 @@ class Path:
                 bl = math.copysign(math.sqrt(d2), sgn)
         return bs, bl
 
+    def extended(self, L):
+        """[sungju 12/16r] 끝 방향으로 L m 직선을 붙인 새 경로 (궤적이 물체 앞에서 끝나도 물체가 회랑 밖으로 빠지지 않게)"""
+        if L <= 0 or not self.ok():
+            return self
+        h = math.atan2(self.y[-1] - self.y[-2], self.x[-1] - self.x[-2])
+        return Path(list(zip(self.x, self.y)) + [(self.x[-1] + L * math.cos(h), self.y[-1] + L * math.sin(h))])
+
     def at(self, s):
         """s 위치의 (x, y, 진행방향 heading)."""
         s = max(0.0, min(self.length, s))
@@ -273,6 +324,10 @@ class Decision:
     s_e: float = 0.0
     n_obj: int = 0
     hard: bool = False        # 진짜 급제동이 필요한 상황(게이트 비상정지 대상)
+    plen: float = 0.0         # [sungju 12/16r] 궤적 길이(늘리기 전)
+    so: float = float("nan")  # 가장 위험한 물체의 궤적 투영 s - s_e
+    lo: float = float("nan")  # ... 횡거리 (왼쪽 +)
+    clr: float = float("inf") # 12/16t 가장 위험한 물체와 차체끼리 거리 어림 (앞뒤·옆 중 큰 것). 접촉 잠금용
 
 
 class Supervisor:
@@ -288,6 +343,16 @@ class Supervisor:
         self.still_since = None
         self.stall_warned = False
         self.events = []
+        # [sungju 12/16r] 정지 유지(HOLD) 상태는 여기서 관리 (노드·가짜 시뮬이 같은 규칙을 씀)
+        self.enabled = True
+        self.hold = False
+        self.hold_ref = None      # (x, y, id): HOLD 걸 때 그 물체 자리
+        self.hold_gap = 1e9
+        self.hold_clear_t = None
+        self.hold_off = None      # (시각, x, y): 마지막 HOLD 해제
+        self.hold_events = []     # (kind, text) -> 노드가 events.csv 에 씀
+        self.byp = Bypass(self.c)  # 12/16t 우회
+        self.byp_out = dict(off=None, cap=None, stand=None)
 
     # ---------- 객체 평가 ----------
     def assess_objects(self, ego, path, objs):
@@ -302,11 +367,16 @@ class Supervisor:
         t_caution, t_brake = c["t_caution"] * hyst, c["t_brake"] * (1.3 if self.last.tier >= 2 else 1.0)
         worst = (0, 1e9, float("inf"), float("inf"), "")   # tier, cap, ttc, gap, id
         self._hard = False
+        self._onc = None
         self._follow = None                # [통합] 따라가는 물체 (id, 속도, 간격, 원하는 간격)
+        cyw, syw = math.cos(yaw), math.sin(yaw)
+        self._proj = {}
+        self._clr = {}                     # 12/16t 물체별 차체끼리 거리 어림
         for o in objs:
             if math.hypot(o.x - x, o.y - y) > 80.0:
                 continue
             so, lo = path.project(o.x, o.y)
+            self._proj[o.id] = (so - s_e, lo)
             _, _, hd = path.at(so)
             vo_al = o.vx * math.cos(hd) + o.vy * math.sin(hd)
             cand = []   # (ttc_real, ttc_plan, gap)
@@ -318,16 +388,56 @@ class Supervisor:
                 ext_lon = abs(math.cos(dyaw)) * o.hl + abs(math.sin(dyaw)) * o.wd
             else:
                 ext_lat = ext_lon = o.r
+            # [sungju 12/16r] 차 기준(궤적과 상관없는) 앞/옆 거리와 반경
+            dxe, dye = o.x - x, o.y - y
+            e_lon, e_lat = dxe * cyw + dye * syw, -dxe * syw + dye * cyw
+            if o.hl > 0 and o.wd > 0:
+                dy2 = o.yaw - yaw
+                e_ext_lat = abs(math.sin(dy2)) * o.hl + abs(math.cos(dy2)) * o.wd
+                e_ext_lon = abs(math.cos(dy2)) * o.hl + abs(math.sin(dy2)) * o.wd
+            else:
+                e_ext_lat = e_ext_lon = o.r
+            e_gap = e_lon - c["front_offset"] - e_ext_lon
+            self._clr[o.id] = max(e_gap, abs(e_lat) - e_ext_lat - c["half_width"])   # 12/16t 옆으로 떨어져 있으면 앞뒤 gap 0 이어도 접촉 아님
+            # [sungju 12/16r] B: 맞은편 차로로 마주 오는 차 / 마주 보고 선 차는 옆 틈이 있으면 지나감 (CAUTION 만)
+            if c.get("oncoming", 1) and o.src != "cam" and so > s_e - 3.0:
+                vlat = -o.vx * math.sin(hd) + o.vy * math.cos(hd)
+                moving_on = vo_al < -c["oncoming_v"] and abs(vlat) < 0.5 * abs(vo_al)
+                facing = (o.cls in VEH and o.hl >= 1.0 and math.hypot(o.vx, o.vy) < 0.5
+                          and abs(wrap(o.yaw - hd)) > math.radians(c["oncoming_yaw_deg"]))
+                if moving_on or facing:
+                    clr = abs(lo) - ext_lat
+                    if -1.0 < e_gap < 5.0:            # 가까우면 차 기준 옆 거리도 봄 (셔틀이 궤적에서 옆으로 벗어나 있을 때)
+                        clr = min(clr, abs(e_lat) - e_ext_lat)
+                    clr -= c["half_width"]
+                    if clr >= (c["oncoming_gap"] if moving_on else c["oncoming_gap_static"]):
+                        g0 = max(so - s_e - c["front_offset"] - ext_lon, 0.0)
+                        if g0 < 30.0 and (worst[0] < 1 or (worst[0] == 1 and c["caution_kmh"] / 3.6 < worst[1])):
+                            worst = (1, c["caution_kmh"] / 3.6, float("inf"), g0, o.id)
+                            self._onc = (o.id, clr)
+                        continue
             if abs(lo) - ext_lat <= hw and so > s_e:
                 gap = so - s_e - c["front_offset"] - ext_lon
                 cand.append((gap / max(veff - vo_al, 0.1), gap / max(vpl - vo_al, 0.1), gap, True))
+            # [sungju 12/16r] A: 궤적과 상관없는 가까운 앞 상자 (궤적이 바뀌거나 짧아져도 바로 앞 물체는 정지 대상)
+            elif (c.get("near_box", 1) and o.src != "cam" and -0.5 < e_gap <= c["near_len"] and abs(e_lat) - e_ext_lat <= hw
+                  and o.id not in self.byp.skip()):   # 12/16t 우회 중인 물체는 앞 상자에서 뺌 (옮겨진 경로로만 판단)
+                vo_e = o.vx * cyw + o.vy * syw
+                g = max(e_gap, 0.0)
+                cand.append((g / max(veff - vo_e, 0.1), g / max(vpl - vo_e, 0.1), g, True))
             # (b) 움직이는 객체: 앞으로 horizon 안에 내 앞범퍼 경로와 만나는가
             leading = bool(cand) and c.get("follow") and vo_al >= c["follow_min_v"]   # [통합] 앞에서 같은 방향: (a) 로만 판단
             if math.hypot(o.vx, o.vy) > 0.2 and not leading:
                 t = 0.2
                 while t <= c["horizon"]:
-                    ex, ey, _ = path.at(s_e + c["front_offset"] + vpl * t)
-                    if math.hypot(o.x + o.vx * t - ex, o.y + o.vy * t - ey) < hw + o.r:
+                    ex, ey, eh = path.at(s_e + c["front_offset"] + vpl * t)
+                    px, py = o.x + o.vx * t - ex, o.y + o.vy * t - ey
+                    if o.hl > 0 and o.wd > 0:   # 12/16t 차는 원(반경=반길이) 말고 직사각형: 옆으로 나란히 지나가는 차를 부딪힘으로 안 봄
+                        hit = (abs(-px * math.sin(eh) + py * math.cos(eh)) < hw + ext_lat
+                               and abs(px * math.cos(eh) + py * math.sin(eh)) < hw + ext_lon)
+                    else:
+                        hit = math.hypot(px, py) < hw + o.r
+                    if hit:
                         cand.append((t * vpl / veff, t, vpl * t, False))
                         break
                     t += 0.2
@@ -410,9 +520,29 @@ class Supervisor:
         else:
             no_path = False
 
-        (tier, cap, ttc, gap, oid), s_e = self.assess_objects(ego, path, objs)
+        d.plen = path.length
+        (tier, cap, ttc, gap, oid), s_e = self.assess_objects(ego, path.extended(c.get("path_ext", 0.0)), objs)
+        d.so, d.lo = self._proj.get(oid, (float("nan"), float("nan")))
+        d.clr = self._clr.get(oid, float("inf"))   # 12/16t
+        # 12/16t 우회 (기다림 정지 / 옮겨지기 전 정지 / 지나가는 속도)
+        bo = self.byp.step(now, ego, None if no_path else path, objs)
+        self.byp_out = bo
+        for ev in self.byp.events:
+            self.hold_events.append(ev)
+        self.byp.events.clear()
+        if bo["stand"] is not None:
+            st_t, st_cap, st_gap, st_id = bo["stand"]
+            if st_t > tier or (st_t == tier and st_cap < cap):
+                tier, cap, gap, oid, ttc = st_t, st_cap, st_gap, st_id, float("inf")
+                d.so, d.lo = self._proj.get(st_id, (float("nan"), float("nan")))
+                d.clr = self._clr.get(st_id, float("inf"))
+        if bo["cap"] is not None:
+            cap = min(cap, bo["cap"])
+        if self.byp.st != "IDLE":
+            reasons.append(f"BYPASS:{self.byp.st} {self.byp.tid}" + (f" ({self.byp.why})" if self.byp.why else ""))
         d.s_e, d.n_obj, d.ttc, d.gap, d.obj = s_e, len(objs), ttc, gap, oid
         d.tier, d.cap = tier, cap
+        self._raw_tier = tier   # 12/16t 디바운스 전 tier (디바운스 때 d.obj/d.gap 은 다른 물체 것일 수 있음)
         d.hard = self._hard and tier == 3
         fo = getattr(self, "_follow", None)
         if tier > 0 or (fo and fo[0] == oid):
@@ -441,11 +571,87 @@ class Supervisor:
             d.tier = self.last.tier
             d.cap = min(d.cap, self.last.cap) if self.last.cap < 1e8 else d.cap
             reasons.append("HOLD(해제 대기)")
+        if self._onc and self._onc[0] == oid and tier == 1:
+            reasons.append(f"ONCOMING:{oid} side={self._onc[1]:.2f}m")
+        self._hold_update(now, ego, objs, None if no_path else path, d, reasons)
         d.reason = " | ".join(reasons)
 
         self._arrival_and_stall(now, ego, path, d, no_path)
         self.last = d
         return d
+
+    # ---------- [sungju 12/16r] 정지 유지(HOLD) ----------
+    def _held_obj_blocks(self, ego, objs, path):
+        """HOLD 를 건 물체가 아직 그 자리(hold_keep_r 안)에 있고 새 궤적이 그 옆을 넉넉히 지나가지 않으면 (물체, 간격)"""
+        c = self.c
+        if self.hold_ref is None:
+            return None
+        hx, hy, _ = self.hold_ref
+        best, bd = None, c["hold_keep_r"]
+        for o in objs:
+            dd = math.hypot(o.x - hx, o.y - hy)
+            if dd <= bd:
+                best, bd = o, dd
+        if best is None:
+            return None                          # 비켰음 / 사라짐
+        x, y, yaw, _ = ego
+        dxe, dye = best.x - x, best.y - y
+        e_lon = dxe * math.cos(yaw) + dye * math.sin(yaw)
+        ext = best.hl if best.hl > 0 else best.r
+        e_gap = e_lon - c["front_offset"] - ext
+        if e_gap < -1.0:
+            return None                          # 이미 옆/뒤
+        if path is not None and path.ok():
+            s_e, _ = path.project(x, y)
+            so, lo = path.project(best.x, best.y)
+            _, _, hd = path.at(so)
+            if best.hl > 0 and best.wd > 0:
+                ext_lat = abs(math.sin(best.yaw - hd)) * best.hl + abs(math.cos(best.yaw - hd)) * best.wd
+            else:
+                ext_lat = best.r
+            if s_e < so < path.length - 1.0 and abs(lo) - ext_lat - c["half_width"] >= c["hold_pass_gap"]:
+                return None                      # 새 궤적이 물체 옆을 넉넉히 지나감 (진짜 우회)
+        return best, max(e_gap, 0.0)
+
+    def _hold_update(self, now, ego, objs, path, d, reasons):
+        c = self.c
+        v = ego[3]
+        if not self.enabled:
+            self.hold, self.hold_ref, self.hold_clear_t = False, None, None
+            return
+        if not self.hold:
+            if getattr(self, "_raw_tier", d.tier) >= 2 and d.gap <= c["standoff"] + 1.5 and v < c["hold_v"]:   # 12/16t 켤 때도 디바운스 전 tier (디바운스 중 gap/obj 는 다른 물체 것)
+                o = next((o for o in objs if o.id == d.obj), None)
+                self.hold, self.hold_gap, self.hold_clear_t = True, d.gap, None
+                self.hold_gap_on = d.gap   # 12/16s HOLD 켤 때 간격 기억 (HOLD_KEEP 이 0 m 로 덮지 않게)
+                self.hold_ref = (o.x, o.y, o.id) if o is not None else None
+                self.hold_events.append(("HOLD", f"ON {d.obj} gap={d.gap:.1f}m"))
+            return
+        blocking = getattr(self, "_raw_tier", d.tier) >= 2 and d.gap <= c["standoff"] + 4.0   # 12/16t
+        keep = None if blocking else self._held_obj_blocks(ego, objs, path)
+        if keep is not None:
+            o, g = keep
+            d.tier, d.cap, d.obj = max(d.tier, 2), 0.0, o.id
+            d.gap = min(d.gap, max(g, getattr(self, "hold_gap_on", g)))   # 12/16s keep 은 HOLD ON 간격보다 작게 안 함
+            reasons.insert(0, f"HOLD_KEEP:{o.id} gap={g:.1f}m (그 자리에 그대로 있음)")
+        if blocking or keep is not None:
+            self.hold_clear_t = None
+            if blocking and (self.hold_ref is None or d.obj == self.hold_ref[2]):   # 12/16t HOLD 건 물체 간격만
+                self.hold_gap = min(self.hold_gap, d.gap)   # 12/16s keep 일 때는 hold_gap 안 줄임 (비켜 가면 vanished 잠금 오발)
+            return
+        if self.hold_clear_t is None:
+            self.hold_clear_t = now
+        if now - self.hold_clear_t >= c["hold_clear_s"]:
+            self.hold = False
+            hx, hy = (self.hold_ref[0], self.hold_ref[1]) if self.hold_ref else (ego[0], ego[1])
+            self.hold_off = (now, hx, hy)
+            # 12/16t 비켜 간 물체(같은 id 가 아직 보임)는 '범퍼 앞에서 사라짐'이 아님
+            self.hold_vanished = not (self.hold_ref and any(o.id == self.hold_ref[2] for o in objs))
+            self.hold_ref, self.hold_clear_t = None, None
+            self.hold_events.append(("HOLD", f"OFF 장애물이 {c['hold_clear_s']:.1f}s 동안 없음"))
+
+    def release_hold(self):
+        self.hold, self.hold_ref, self.hold_clear_t = False, None, None
 
     # ---------- 도착 기록 / 고착 감지 ----------
     def _arrival_and_stall(self, now, ego, path, d, no_path):
@@ -489,12 +695,270 @@ class Supervisor:
         return name, best
 
 
+class Bypass:
+    """12/16t 기다렸다가 안전할 때만 옆으로 비켜 지나가기. step() -> dict(off=옮김 요청 m 또는 None, cap=속도 상한 m/s 또는 None,
+    stand=(tier, cap, gap, id) 또는 None). 상태: IDLE -> WAIT -> SHIFT(경로가 옆으로 옮겨지길 기다림) -> PASS -> IDLE"""
+
+    def __init__(self, c):
+        self.c = c
+        self.events = []
+        self.cam = dict(ok=False, veh=[], fwd=4.3)   # 노드가 채움: 앞 카메라 상태, 차량 (거리 m 또는 None=멀리, 방향 deg 왼쪽 +)
+        self.reset()
+
+    def _clear(self, ego, ref, objs, tid, off):
+        """비킬 쪽(ref 기준 옆 off) 띠가 셔틀 앞으로 몇 m 까지 비어 있다고 확인했나 -> (거리, 이유)"""
+        c = self.c
+        s_e, _ = ref.project(ego[0], ego[1])
+        band = c["half_width"] + c["bypass_gap"] + 0.5
+        best, why = (c["bypass_cam_range"] if self.cam.get("ok") else c["bypass_obj_range"]), \
+            ("카메라 확인 거리" if self.cam.get("ok") else "카메라 꺼짐, 인지 거리")
+        for o in objs:
+            if o.src == "cam" or o.id == tid:
+                continue
+            ds, lo, el, eo, hd = self._geom(o, ref, s_e)
+            if ds > 0.0 and abs(lo - off) - el <= band and ds - eo < best:
+                best, why = ds - eo, f"맞은편 차로 {o.id}"
+        for d, b in self.cam.get("veh", []):
+            dist = c["bypass_cam_range"] if d is None else d
+            lat = dist * math.sin(math.radians(b))
+            fwd = dist * math.cos(math.radians(b)) + self.cam.get("fwd", 4.3)
+            if abs(lat - off) <= c["bypass_cam_band"] and fwd < best:
+                best, why = fwd, f"카메라에 맞은편 차량 {fwd:.0f} m"
+        return best, why
+
+    def _needed(self, rem):
+        """rem m 를 지나가는 동안 맞은편 차(가정 속도)가 와도 만나지 않을 거리"""
+        c = self.c
+        vp = c["bypass_kmh"] / 3.6
+        return (c["bypass_onc_v"] + vp) * (rem / vp + c["bypass_shift_s"]) + 5.0
+
+    def _pass_len(self, ds, eo):
+        """셔틀 뒤끝이 물체를 3 m 지날 때까지 남은 거리 (ds: 물체 중심까지 base_link 기준)"""
+        return max(ds + eo + 1.2 + 3.0, 0.0)
+
+    def reset(self):
+        self.st, self.tid, self.since, self.t, self.off, self.ref = "IDLE", None, None, 0.0, 0.0, None
+        self.last_try, self.lost_t, self.why, self.start_xy = -1e9, None, "", None
+        self.last_seen = None    # (시각, x, y, vx, vy): 지나가는 중 인지에서 잠깐 빠져도 위치를 추정
+
+    def skip(self):
+        return {self.tid} if self.st in ("SHIFT", "PASS") else set()
+
+    def _ev(self, text):
+        self.events.append(("BYPASS", text))
+
+    def _geom(self, o, path, s_e):
+        so, lo = path.project(o.x, o.y)
+        _, _, hd = path.at(so)
+        if o.hl > 0 and o.wd > 0:
+            dy = o.yaw - hd
+            el = abs(math.sin(dy)) * o.hl + abs(math.cos(dy)) * o.wd
+            eo = abs(math.cos(dy)) * o.hl + abs(math.sin(dy)) * o.wd
+        else:
+            el = eo = o.r
+        return so - s_e, lo, el, eo, hd
+
+    def _blocker(self, ego, path, objs):
+        c = self.c
+        s_e, _ = path.project(ego[0], ego[1])
+        hw = c["half_width"] + c["margin"]
+        best = None
+        for o in objs:
+            if o.src == "cam" or o.cls not in c["bypass_cls"] or math.hypot(o.vx, o.vy) > c["bypass_v"]:
+                continue
+            ds, lo, el, eo, _ = self._geom(o, path, s_e)
+            g = ds - c["front_offset"] - eo
+            if -1.0 < g < c["bypass_look_blk"] and abs(lo) - el <= hw and (best is None or g < best[1]):
+                best = (o, g, lo, el)
+        return best
+
+    def _unsafe(self, ego, ref, objs, tid, off):
+        """비킬 쪽(ref 경로 기준 옆 off) 띠에 마주 오는 것·뒤에서 오는 것·서 있는 다른 것, 막는 것이 그쪽으로 움직임 -> 이유"""
+        c = self.c
+        s_e, _ = ref.project(ego[0], ego[1])
+        band = c["half_width"] + c["bypass_gap"] + 0.5
+        sgn = 1.0 if off >= 0 else -1.0
+        for o in objs:
+            if o.src == "cam":                     # 카메라 단독 위치는 거칠어 (우회 대상 자신이 다시 잡히기도 함) 판단에 안 씀
+                continue
+            ds, lo, el, eo, hd = self._geom(o, ref, s_e)
+            if o.id == tid:
+                if (-o.vx * math.sin(hd) + o.vy * math.cos(hd)) * sgn > 0.3:
+                    return f"{o.id} 가 비킬 쪽으로 움직임"
+                continue
+            if ds < -15.0 or ds > c["bypass_look"] or abs(lo - off) - el > band:
+                continue
+            vo = o.vx * math.cos(hd) + o.vy * math.sin(hd)
+            if vo < -0.3:
+                return f"마주 오는 {o.id} {ds:.0f} m"
+            if ds < 0.0 and vo > 0.5:
+                return f"뒤에서 오는 {o.id}"
+            if 0.0 <= ds < c["bypass_clear_len"]:
+                return f"비킬 자리에 {o.id} {ds:.0f} m"
+        return None
+
+    def step(self, now, ego, path, objs):
+        c = self.c
+        out = dict(off=None, cap=None, stand=None)
+        if not c.get("bypass", 1) or path is None or not path.ok():
+            if self.st in ("SHIFT", "PASS"):
+                out["off"] = 0.0
+                self._ev("OFF 경로 없음 또는 우회 끔 -> 원래 차로")
+            self.reset()
+            return out
+        x, y, _, v = ego
+        b = self._blocker(ego, path, objs)
+        if self.st == "IDLE" and b is not None:
+            self.st, self.tid, self.since, self.ref, self.why, self.lost_t = "WAIT", b[0].id, now, path.extended(30.0), "", None
+        if self.st == "IDLE":
+            return out
+        if self.st == "WAIT":
+            if b is None:
+                self.lost_t = self.lost_t or now
+                if now - self.lost_t > 1.5:
+                    self.reset()
+                return out
+            self.lost_t = None
+            if b[0].id != self.tid:                  # 다른 것이 막음 -> 처음부터 기다림
+                self.tid, self.since = b[0].id, now
+            o, g, lo, el = b
+            st_d = c["bypass_stand"]
+            out["stand"] = (2, math.sqrt(2.0 * c["a_comf"] * max(g - st_d, 0.0)),
+                            max(g - (st_d - c["standoff"]), 1.0), o.id)
+            if v < 2.0:                              # 서 있거나 걷는 사람 뒤를 천천히 따라가는 중
+                self.ref = path.extended(30.0)
+                if now - self.since >= c["bypass_wait_s"] and now - self.last_try >= c["bypass_retry_s"]:
+                    self.last_try = now
+                    off_l = lo + el + c["half_width"] + c["bypass_gap"] + 0.3      # 왼쪽(맞은편 차로 쪽)
+                    off_r = lo - el - c["half_width"] - c["bypass_gap"] - 0.3      # 오른쪽(길가 쪽, 차로 안에서만)
+                    cands = ([off_l] if off_l <= c["bypass_max_off"] else []) + ([off_r] if -off_r <= c["bypass_max_off_right"] else [])
+                    off = min(cands, key=abs) if cands else off_l
+                    if not cands:
+                        self.why = f"공간 없음 (왼쪽 {off_l:.1f} m / 오른쪽 {-off_r:.1f} m 필요)"
+                    else:
+                        bad = self._unsafe(ego, self.ref, objs, o.id, off)
+                        if not bad:
+                            ds_o = g + c["front_offset"] + el
+                            clear, cwhy = self._clear(ego, self.ref, objs, o.id, off)
+                            need = self._needed(self._pass_len(ds_o, el))
+                            if clear < need:
+                                bad = f"맞은편 차로가 {clear:.0f} m 까지만 비어 있음 ({cwhy}, 필요 {need:.0f} m)"
+                        if bad:
+                            self.why = "안전하지 않음: " + bad
+                        else:
+                            self.st, self.off, self.t, self.start_xy, self.why = "SHIFT", off, now, (x, y), ""
+                            self.last_seen = (now, o.x, o.y, o.vx, o.vy)
+                            out["off"] = off
+                            self._ev(f"SHIFT {o.id} 옆으로 {off:+.1f} m ({now - self.since:.0f}s 기다림, 안전 확인)")
+            return out
+        # SHIFT / PASS
+        s_e, _ = path.project(x, y)
+        tgt = next((o for o in objs if o.id == self.tid), None)
+        bad = self._unsafe(ego, self.ref, objs, self.tid, self.off)
+        out["cap"] = c["bypass_kmh"] / 3.6
+        _, ego_l = self.ref.project(x, y)
+        if tgt is None and self.last_seen is not None:
+            # 지나가는 중 인지에서 잠깐 빠짐 -> 마지막 위치·속도로 추정 (추정 위치를 지나쳐야 끝)
+            t0, lx, ly, lvx, lvy = self.last_seen
+            dt0 = min(now - t0, 6.0)
+            tgt = Obj(id=self.tid, x=lx + lvx * dt0, y=ly + lvy * dt0, vx=lvx, vy=lvy, r=0.4, cls="pedestrian")
+            self.lost_t = self.lost_t or now
+            if now - self.lost_t > 8.0:
+                out["off"] = 0.0
+                self._ev(f"DONE {self.tid} 8 s 넘게 안 보임 -> 원래 차로")
+                self.reset()
+                return out
+        elif tgt is None:
+            out["off"] = 0.0
+            self._ev(f"DONE {self.tid} 안 보임 -> 원래 차로")
+            self.reset()
+            return out
+        else:
+            self.lost_t = None
+            self.last_seen = (now, tgt.x, tgt.y, tgt.vx, tgt.vy)
+        ds, lo, el, eo, _ = self._geom(tgt, path, s_e)
+        clear = abs(lo) - el - c["half_width"]
+        rem = self._pass_len(ds, eo)
+        free, fwhy = self._clear(ego, self.ref, objs, self.tid, self.off)
+        if not bad and free < self._needed(rem):
+            bad = f"맞은편 차로가 {free:.0f} m 까지만 비어 있음 ({fwhy}, 남은 {rem:.0f} m 에 필요 {self._needed(rem):.0f} m)"
+        if self.st == "SHIFT":
+            if clear >= c["bypass_gap"] and (lo < 0) == (self.off > 0):
+                self.st = "PASS"
+                self._ev(f"PASS {self.tid} 옆 틈 {clear:.1f} m, {c['bypass_kmh']:.0f} km/h 로 지나감")
+            else:
+                out["cap"] = 0.0                     # 경로가 옮겨지기 전에는 출발 안 함
+                if bad or now - self.t > c["bypass_verify_s"]:
+                    out["off"] = 0.0
+                    self.why = ("안전하지 않음: " + bad) if bad else "Autoware 가 비킬 경로를 못 냄 (공간 없음)"
+                    self._ev(f"CANCEL {self.why} -> 다시 기다림")
+                    self.st, self.since, self.last_try = "WAIT", self.since, now
+            return out
+        # PASS
+        if bad:
+            if abs(ego_l) < 1.0 and ds - eo - c["front_offset"] > 2.0:
+                # 아직 맞은편 차로로 거의 안 나감 -> 취소하고 원래 차로에서 기다림
+                out["off"], out["cap"] = 0.0, 0.0
+                self.why = "안전하지 않음: " + bad
+                self._ev(f"CANCEL {self.why} -> 다시 기다림")
+                self.st, self.last_try = "WAIT", now
+                return out
+            if free > rem + 15.0:
+                # 이미 맞은편 차로로 나와 있고 남은 거리를 마칠 공간은 있음 -> 멈추지 않고 끝까지 지나감 (거기 서면 길을 막음)
+                if not self.why.startswith("서두름"):
+                    self.why = "서두름: " + bad
+                    self._ev(f"KEEP 이미 비켜 나와 있어 끝까지 지나감 ({bad})")
+            else:
+                # 마칠 공간도 없음 -> 그 자리에 서서 기다림 (맞은편 차가 서거나 지나가길)
+                out["cap"] = 0.0
+                if not self.why.startswith("멈춤"):
+                    self.why = "멈춤: " + bad
+                    self._ev(f"STOP 맞은편이 가까워 그 자리에서 기다림 ({bad})")
+        if ds < -(eo + 2.0) or now - self.t > 90.0:
+            out["off"] = 0.0
+            self._ev(f"DONE {self.tid} 지나감 -> 원래 차로")
+            self.reset()
+        return out
+
+
+class Unstick:
+    """12/16t path_optimizer 'outside drivable area' 정지로 갇혔을 때만 그 판정을 잠깐 끔.
+    step() -> None | False(판정 끄기) | True(다시 켜기)"""
+
+    def __init__(self, c):
+        self.c = c
+        self.since = None
+        self.off = None          # (시각, x, y): 판정을 끈 때
+
+    def step(self, now, ego, wall, free):
+        c = self.c
+        x, y, _, v = ego
+        if self.off is not None:
+            t0, x0, y0 = self.off
+            if math.hypot(x - x0, y - y0) >= c["unstick_move_m"] or now - t0 >= c["unstick_max_s"]:
+                self.off = None
+                self.since = None
+                return True
+            return None
+        if not c.get("unstick", 1) or not (wall and free and v < 0.1):
+            self.since = None
+            return None
+        if self.since is None:
+            self.since = now
+        if now - self.since >= c["unstick_after_s"]:
+            self.off = (now, x, y)
+            return False
+        return None
+
+
 # ======================================================================
 # ROS 2 연결부 (CARLA 로 옮길 때 이 부분만 교체)
 # ======================================================================
 class VelEst:
     """[sungju 12/15] clustering objects come with 0 m/s and changing ids: associate by position, fit velocity"""
-    def __init__(self, win_s=1.0, gate=1.5, keep_s=0.6, min_span=0.5, min_disp=0.5, min_v=0.6):
+    def __init__(self, win_s=1.2, gate=1.5, keep_s=1.0, min_span=0.4, min_disp=0.5, min_v=0.6, v_max=10.0):
+        # [sungju 12/16r] gt 인지(교내 차가 속도 0)에서도 잡히게: 같은 id 먼저 잇고, 위치 문턱은 지난 시간에 맞춰 넓힘
+        self.v_max = v_max
         self.tr = []
         self.win_s, self.gate, self.keep_s = win_s, gate, keep_s
         self.min_span, self.min_disp, self.min_v = min_span, min_disp, min_v
@@ -503,20 +967,27 @@ class VelEst:
         self.tr = [t for t in self.tr if now - t["last"] < self.keep_s]
         used = set()
         for o in objs:
-            best, bd = None, self.gate
+            best, bd = None, 1e9
             for i, t in enumerate(self.tr):
                 if i in used:
                     continue
-                _, lx, ly = t["h"][-1]
+                lt, lx, ly = t["h"][-1]
                 d = math.hypot(o.x - lx, o.y - ly)
-                if d < bd:
+                g = min(self.gate + self.v_max * max(now - lt, 0.0), 4.0)
+                if t.get("id") == o.id and d < g + 2.0:
+                    best = i
+                    break
+                if d < min(g, bd):
                     best, bd = i, d
             if best is None:
-                self.tr.append({"h": [(now, o.x, o.y)], "last": now})
+                self.tr.append({"h": [(now, o.x, o.y)], "last": now, "id": o.id})
                 used.add(len(self.tr) - 1)
                 continue
             used.add(best)
             t = self.tr[best]
+            t["id"] = o.id
+            if now - t["h"][-1][0] < 1e-3:
+                continue                  # 같은 시각 중복 메시지
             t["h"].append((now, o.x, o.y))
             t["last"] = now
             t["h"] = [h for h in t["h"] if now - h[0] <= self.win_s]
@@ -524,7 +995,7 @@ class VelEst:
                 continue
             h = t["h"]
             span = h[-1][0] - h[0][0]
-            if len(h) < 4 or span < self.min_span:
+            if len(h) < 3 or span < self.min_span:
                 continue
             if math.hypot(h[-1][1] - h[0][1], h[-1][2] - h[0][2]) < self.min_disp:
                 continue
@@ -692,6 +1163,31 @@ def run_ros():
             self.pub_status = self.create_publisher(String, "/safety_supervisor/status", 10)
             self.cli_estop = self.create_client(Trigger, "/control/vehicle_cmd_gate/external_emergency_stop")
             self.cli_estop_clear = self.create_client(Trigger, "/control/vehicle_cmd_gate/clear_external_emergency_stop")
+            # 12/16t 막힘 풀기 (path_optimizer 'outside drivable area')
+            self.unstick = Unstick(self.sup.c)
+            self.da_wall_t = -1e9
+            self.declare_parameter("path_optimizer", "/planning/scenario_planning/lane_driving/motion_planning/path_optimizer")
+            po = self.get_parameter("path_optimizer").value
+            try:
+                from visualization_msgs.msg import MarkerArray
+                from rcl_interfaces.srv import SetParameters
+                self.create_subscription(MarkerArray, po + "/virtual_wall", self.on_po_wall, 10)
+                self.cli_po_param = self.create_client(SetParameters, po + "/set_parameters")
+            except ImportError:
+                self.cli_po_param = None
+            # 12/16t 우회: Autoware side_shift 에 옆으로 옮기기 요청 (시뮬 시각 stamp 필요)
+            self.sim_stamp = None
+            self.byp_pub_t, self.byp_off, self.byp_ready = -1e9, 0.0, False
+            self.declare_parameter("bpp", "/planning/scenario_planning/lane_driving/behavior_planning/behavior_path_planner")
+            bpp = self.get_parameter("bpp").value
+            try:
+                from tier4_planning_msgs.msg import LateralOffset
+                from rcl_interfaces.srv import SetParameters
+                self.LateralOffset = LateralOffset
+                self.pub_lat = self.create_publisher(LateralOffset, bpp + "/input/lateral_offset", 1)
+                self.cli_bpp_param = self.create_client(SetParameters, bpp + "/set_parameters")
+            except ImportError:
+                self.pub_lat = self.cli_bpp_param = None
 
             d = os.path.join(self.get_parameter("log_dir").value, time.strftime("%Y%m%d_%H%M%S"))
             os.makedirs(d, exist_ok=True)
@@ -699,7 +1195,8 @@ def run_ros():
             self.f_tick = open(os.path.join(d, "tick.csv"), "w", newline="")
             self.w_tick = csv.writer(self.f_tick)
             self.w_tick.writerow(["t", "x", "y", "v_kmh", "tier", "cap_kmh", "ttc", "gap", "obj", "curve_cap_kmh",
-                                  "end_cap_kmh", "n_obj", "enabled", "published_kmh", "reason"])
+                                  "end_cap_kmh", "n_obj", "enabled", "published_kmh", "reason",
+                                  "path_len", "obj_s", "obj_l"])   # [sungju 12/16r] 궤적 길이, 물체 투영 (s - s_e, 횡거리)
             self.f_ev = open(os.path.join(d, "events.csv"), "w", newline="")
             self.w_ev = csv.writer(self.f_ev)
             self.w_ev.writerow(["t", "kind", "detail"])
@@ -716,6 +1213,7 @@ def run_ros():
             self.ego = (m.pose.pose.position.x, m.pose.pose.position.y, 2.0 * math.atan2(q.z, q.w),
                         m.twist.twist.linear.x)
             self.odom_t = time.monotonic()
+            self.sim_stamp = m.header.stamp      # 12/16t side_shift 요청 stamp
 
         def on_traj(self, m):
             pts = [(p.pose.position.x, p.pose.position.y) for p in m.points]
@@ -744,7 +1242,8 @@ def run_ros():
                 self.vest = VelEst()
                 self.sup.c.setdefault("vel_est", 1)
             if self.sup.c.get("vel_est", 1):
-                self.vest.update(out, time.monotonic())
+                st = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9   # [sungju 12/16r] 시뮬 시각 (실시간과 다를 수 있음)
+                self.vest.update(out, st if st > 0 else time.monotonic())
             if not hasattr(self, "camf"):
                 self.camf = None
                 try:
@@ -885,6 +1384,7 @@ def run_ros():
                 self.active = False
                 self.last_pub = (None, time.monotonic())
             self.hold = False
+            self.sup.release_hold()
             self.set_gate_estop(False)
 
         def set_gate_estop(self, on):
@@ -895,6 +1395,56 @@ def run_ros():
                 cli.call_async(Trigger.Request())
                 self.gate_estop = on
                 self.event("GATE_ESTOP", "ON" if on else "CLEAR")
+
+        def on_po_wall(self, m):          # 12/16t
+            if any(k.action == 0 and "outside drivable area" in k.text for k in m.markers):
+                self.da_wall_t = time.monotonic()
+
+        def setup_side_shift(self):          # 12/16t 맞은편 차로로도 옮김(mode 2 는 같은 방향 차로만 넣어 0.4 m 만 옮겨짐).
+            #                                   비킬 쪽 안전·공간은 Bypass._unsafe 와 '물체를 1 m 넘게 띄우는 경로가 나왔는지' 확인으로 봄
+            if self.cli_bpp_param is None or not self.cli_bpp_param.service_is_ready():
+                return False
+            from rcl_interfaces.srv import SetParameters
+            from rcl_interfaces.msg import Parameter, ParameterValue, ParameterType
+            P = lambda n, v: Parameter(name="side_shift." + n, value=(
+                ParameterValue(type=ParameterType.PARAMETER_INTEGER, integer_value=v) if isinstance(v, int)
+                else ParameterValue(type=ParameterType.PARAMETER_DOUBLE, double_value=float(v))))
+            req = SetParameters.Request()
+            req.parameters = [P("drivable_area_check_mode", 0), P("min_shifting_speed", 1.5), P("shifting_lateral_jerk", 0.5),
+                              P("min_distance_to_start_shifting", 2.0), P("min_shifting_distance", 5.0)]
+            self.cli_bpp_param.call_async(req)
+            return True
+
+        def pub_bypass(self, now):           # 12/16t
+            if self.pub_lat is None or self.sim_stamp is None:
+                return
+            if not self.byp_ready:                      # 노드가 뜨면 한 번 side_shift 설정
+                self.byp_ready = self.setup_side_shift()
+                if self.byp_ready:
+                    self.event("BYPASS", "side_shift 설정: 면 검사는 감시가 함(맞은편 차로까지), 서 있다가도 짧게 옮김")
+            bo, st = self.sup.byp_out, self.sup.byp.st
+            if bo["off"] is not None:
+                self.byp_off = bo["off"]
+            elif st == "IDLE" and self.byp_off != 0.0:
+                self.byp_off = 0.0
+            # 바뀔 때 바로, 우회 중에는 1 s 마다 다시 (side_shift 는 stamp 가 바뀐 요청만 받음)
+            if bo["off"] is not None or (st in ("SHIFT", "PASS") and now - self.byp_pub_t > 1.0):
+                m = self.LateralOffset()
+                m.stamp = self.sim_stamp
+                m.lateral_offset = float(self.byp_off)
+                self.pub_lat.publish(m)
+                self.byp_pub_t = now
+
+        def set_da_stop(self, on):          # 12/16t path_optimizer option.enable_outside_drivable_area_stop
+            if self.cli_po_param is None or not self.cli_po_param.service_is_ready():
+                self.event("UNSTICK", "path_optimizer set_parameters 서비스 없음")
+                return
+            from rcl_interfaces.srv import SetParameters
+            from rcl_interfaces.msg import Parameter, ParameterValue, ParameterType
+            req = SetParameters.Request()
+            req.parameters = [Parameter(name="option.enable_outside_drivable_area_stop",
+                                        value=ParameterValue(type=ParameterType.PARAMETER_BOOL, bool_value=bool(on)))]
+            self.cli_po_param.call_async(req)
 
         def event(self, kind, detail):
             self.w_ev.writerow([f"{time.monotonic() - self.t0:.2f}", kind, detail])
@@ -907,7 +1457,20 @@ def run_ros():
             if self.ego is None:
                 return
             objs = self.real_objs + self.virtual_now(now)
+            self.sup.enabled = self.enabled            # [sungju 12/16r] HOLD 는 Supervisor 가 관리
+            cf = getattr(self, "camf", None)           # 12/16t 우회 안전 판단에 앞 카메라 차량 (멀리 있는 맞은편 차)
+            if cf is not None:
+                cf.poll(now)
+                ok = now - cf.t_det < 1.0
+                self.sup.byp.cam = dict(ok=ok, fwd=cf.cam_fwd, veh=[(d.get("d"), d.get("b_c", 0.0)) for d in cf.dets
+                                                                if d.get("cls") in ("car", "bus", "truck", "motorcycle")] if ok else [])
+            else:
+                self.sup.byp.cam = dict(ok=False, veh=[], fwd=4.3)
             d = self.sup.step(now, self.ego, self.path, objs, now - self.odom_t)
+            self.pub_bypass(now)                       # 12/16t
+            for kind, text in self.sup.hold_events:
+                self.event(kind, text)
+            self.sup.hold_events.clear()
             for ev in self.sup.events:
                 kind = ev.pop("kind")
                 self.event(kind, json.dumps(ev, ensure_ascii=False))
@@ -942,27 +1505,34 @@ def run_ros():
                 # (속도 제한 0 만으로는 Autoware 가 0.3 m/s 로 기어가 물체를 통과해 버린다)
                 c = self.sup.c
                 was_hold = self.hold
-                if self.enabled and d.tier >= 2 and d.gap <= c["standoff"] + 1.5 and self.ego[3] < c.get("hold_v", 0.5) and not self.hold:
-                    self.hold = True
-                    self.hold_gap = d.gap
-                    self.event("HOLD", f"ON {d.obj} gap={d.gap:.1f}m")
-                if self.hold and (d.tier < 2 or d.gap > c["standoff"] + 4.0):   # [sungju 12/15i] CAUTION is not a stop reason
-                    self.hold = False
-                    self.event("HOLD", "OFF 장애물이 회랑을 벗어남")
-                if self.hold:
-                    self.hold_gap = min(self.hold_gap, d.gap)
+                # [sungju 12/16r] HOLD 켜기/풀기는 Supervisor._hold_update (물체 자리 기억 + 1.5 s 연속 비었을 때만 해제)
+                self.hold = self.sup.hold
+                self.hold_gap = self.sup.hold_gap
                 # [sungju 12/15] contact latch: hit while moving, or object vanished right at the bumper
                 if self.enabled and self.contact_latch is None:
-                    if (d.tier == 3 or self.hold) and d.gap <= c.get("contact_gap", 0.5) and self.ego[3] > 0.5:
+                    if (d.tier == 3 or self.hold) and max(d.gap, d.clr) <= c.get("contact_gap", 0.5) and self.ego[3] > 0.5:   # 12/16t 옆 간격도 봄
                         self.contact_latch = f"hit {d.obj} gap={d.gap:.1f}m v={self.ego[3] * 3.6:.1f}km/h"
-                    elif was_hold and not self.hold and self.hold_gap <= c.get("vanish_gap", 0.4):
+                    elif was_hold and not self.hold and self.hold_gap <= c.get("vanish_gap", 0.4) and getattr(self.sup, "hold_vanished", True):   # 12/16t
                         self.contact_latch = f"vanished at bumper ({self.hold_gap:.1f}m)"
+                    elif d.tier == 3 and self.ego[3] > 0.5 and self.sup.hold_off and now - self.sup.hold_off[0] < c.get("relatch_s", 3.0):
+                        # [sungju 12/16r] HOLD 풀고 곧바로 같은 자리 물체에 비상 -> 접촉 의심
+                        o = next((o for o in objs if o.id == d.obj), None)
+                        if o is not None and math.hypot(o.x - self.sup.hold_off[1], o.y - self.sup.hold_off[2]) < 2.0:
+                            self.contact_latch = f"EMERGENCY {d.obj} {now - self.sup.hold_off[0]:.1f}s after HOLD OFF"
                     if self.contact_latch:
                         self.event("LATCH", "ON contact suspected: " + self.contact_latch + " -> check, then cmd 'clear'")
                 want_estop = (self.enabled and ((d.hard and self.ego[3] > 0.3) or self.hold or bool(self.contact_latch))) or jh_gate   # [통합] jh_gate
                 self.set_gate_estop(want_estop)
                 if not want_estop and self.gate_estop and self.ego[3] < 0.05:
                     self.set_gate_estop(False)
+                # 12/16t 막힘 풀기: 감시·판단·잠금 모두 정지 이유가 없는데 path_optimizer 면 밖 벽으로만 서 있을 때
+                free = (self.enabled and d.tier == 0 and not self.hold and not self.contact_latch
+                        and not self.jhold.on and not want_estop)
+                act = self.unstick.step(now, self.ego, now - self.da_wall_t < 1.5, free)
+                if act is not None:
+                    self.set_da_stop(act)
+                    self.event("UNSTICK", ("ON 면 밖 정지 판정 다시 켬" if act else
+                                           f"OFF 유턴·급한 꺾임 앞에서 'outside drivable area' 로 {self.sup.c['unstick_after_s']:.0f}s 갇힘 -> 판정 잠깐 끔"))
 
             if d.tier != getattr(self, "_prev_tier", 0):
                 self.event("TIER", f"{TIERS[getattr(self, '_prev_tier', 0)]} -> {TIERS[d.tier]} | {d.reason}")
@@ -971,7 +1541,8 @@ def run_ros():
                                   f"{self.ego[3] * 3.6:.1f}", TIERS[d.tier], f"{min(cap_kmh, 99):.1f}",
                                   f"{min(d.ttc, 99):.2f}", f"{min(d.gap, 999):.1f}", d.obj,
                                   f"{min(d.curve_cap * 3.6, 99):.1f}", f"{min(d.end_cap * 3.6, 99):.1f}",
-                                  d.n_obj, int(self.enabled), "" if pub_kmh is None else f"{pub_kmh:.1f}", d.reason])
+                                  d.n_obj, int(self.enabled), "" if pub_kmh is None else f"{pub_kmh:.1f}", d.reason,
+                                  f"{d.plen:.1f}", f"{d.so:.1f}", f"{d.lo:.2f}"])
             self.n_tick += 1
             if self.n_tick % 10 == 0:
                 self.f_tick.flush()

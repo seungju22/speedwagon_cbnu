@@ -20,6 +20,9 @@ ap.add_argument("--radius", type=float, default=150.0, help="keep life within th
 ap.add_argument("--offroad", action="store_true", help="12/16 chanil: spawn and walk to sidewalk points only (cross roads only on the way)")
 ap.add_argument("--honk", type=float, default=0.0, help="12/16 chanil: walker on the road ahead of the shuttle longer than this (s) is sent to the sidewalk (0 = off)")
 ap.add_argument("--honk_range", type=float, default=30.0)
+ap.add_argument("--walk", choices=["side", "nav"], default="side",
+                help="12/16t side: 길가(가상 인도)를 걷고 가끔 건넘 (기본) / nav: 예전 CARLA 길찾기 (이 지도엔 인도가 없어 차도를 걸음)")
+ap.add_argument("--cross_period", type=float, default=180.0, help="12/16t side: 학생마다 평균 이 초에 한 번 길을 건넘")
 a = ap.parse_args()
 random.seed(a.seed)
 
@@ -98,7 +101,13 @@ def near_nav(dmin):
     return None
 
 
-for _ in range(a.walkers * 3):
+SW = None
+if a.walk == "side":   # 12/16t
+    import campus_walkers
+    SW = campus_walkers.SideWalkers(world, cmap, E, a.walkers, a.radius, cross_period=a.cross_period, seed=a.seed,
+                                    on_road=horn.on_road, log=print)
+    walkers = SW.actors
+for _ in range(a.walkers * 3 if SW is None else 0):
     if len(walkers) >= a.walkers:
         break
     loc = near_nav(15.0)
@@ -112,7 +121,7 @@ for _ in range(a.walkers * 3):
     if w is not None:
         walkers.append(w)
 world.wait_for_tick(10.0)
-for w in walkers:
+for w in (walkers if SW is None else []):   # 12/16t side 모드는 AI 길찾기 컨트롤러를 안 붙임 (붙이면 우리 조종을 덮어써 차도로 감)
     c = world.try_spawn_actor(ctrl_bp, carla.Transform(), attach_to=w)
     if c is not None:
         ctrls.append(c)
@@ -123,7 +132,8 @@ for c in ctrls:
     if dst is not None:
         c.go_to_location(dst)
     c.set_max_speed(random.uniform(1.0, 1.6))
-print(f"campus life: {len(cars)} cars, {len(walkers)} students ({len(ctrls)} walking). Ctrl+C to remove", flush=True)
+print(f"campus life: {len(cars)} cars, {len(walkers)} students ({len(ctrls) if SW is None else len(walkers)} walking"
+      f"{', roadside, cross ~every %.0fs' % a.cross_period if SW else ''}). Ctrl+C to remove", flush=True)
 
 
 def blocked(car):
@@ -140,13 +150,15 @@ def blocked(car):
         dx, dy = q.x - p.x, q.y - p.y
         ahead = dx * f.x + dy * f.y
         side = abs(-dx * f.y + dy * f.x)
-        if 0.0 < ahead < 16.0 and side < 2.2:
+        lim = 1.5 if o.id == E.id else 2.2   # 12/16t 셔틀은 내 차로 가운데에 있을 때만 막힘 (좁은 길에서 옆 차로 셔틀에 서서 서로 기다리는 일 방지)
+        if 0.0 < ahead < 16.0 and side < lim:
             best = ahead if best is None else min(best, ahead)
     return best
 
 
 t_last, n_tick, fps = time.time(), 0, 0.0
 road_t = {}
+honked = {}   # 12/16t
 scen = []
 try:
     while not stop[0]:
@@ -184,6 +196,8 @@ try:
                 nc = spawn_car()
                 if nc:
                     cars.append(nc)
+        if SW is not None:     # 12/16t
+            SW.step(dt)
         n_tick += 1
         if n_tick % 20 == 1:   # 12/16 chanil: auto_demo / carla_scene actors (role_name scenario_*/obstacle) so campus cars stop for them
             acts = world.get_actors()   # static props skipped: ~19k of them in the tour world
@@ -198,8 +212,19 @@ try:
                         if road_t[w.id] > a.honk:
                             dst = horn.sidewalk_near(world, cmap, q, 8.0, 40.0)
                             if dst is not None:
-                                c.go_to_location(dst); c.set_max_speed(1.8)
-                                print(f"honk: walker {w.id} sent to the sidewalk", flush=True)
+                                honked[w.id] = honked.get(w.id, 0) + 1
+                                if honked[w.id] >= 2:   # 12/16t: 두 번째도 차도 위면(내비 요청 실패 등) 인도로 옮김 -> 셔틀과 서로 양보하며 영영 안 막힘
+                                    for _ in range(15):     # 셔틀 앞(60 m, 옆 15 m) 이 아닌 인도 -> 다시 셔틀 길로 걸어 들어오지 않게
+                                        d2 = horn.sidewalk_near(world, cmap, q, 15.0, 60.0)
+                                        if d2 is not None and not horn.ahead_of(E, d2, 60.0, 15.0):
+                                            dst = d2
+                                            break
+                                    c.stop(); w.set_location(dst + carla.Location(z=1.0)); c.start(); c.go_to_location(dst)
+                                    print(f"honk: walker {w.id} moved to the sidewalk (nav failed)", flush=True)
+                                    honked[w.id] = 0
+                                else:
+                                    c.go_to_location(dst); c.set_max_speed(1.8)
+                                    print(f"honk: walker {w.id} sent to the sidewalk", flush=True)
                             road_t[w.id] = 0.0
                     else:
                         road_t[w.id] = 0.0
@@ -230,7 +255,11 @@ try:
                     pass
         if time.time() - t_last >= 10.0:
             fps = n_tick / (time.time() - t_last)
-            print(f"sim {fps:4.1f} ticks/s, cars {len(cars)}, students {len(walkers)}", flush=True)
+            print(f"sim {fps:4.1f} ticks/s, cars {len(cars)}, students {len(walkers)}"
+                  + (f", crossings {SW.n_cross}" if SW else ""), flush=True)
+            if SW is not None:
+                for ln in SW.debug():
+                    print("  on-road:", ln, flush=True)
             t_last, n_tick = time.time(), 0
 finally:
     print("removing campus life ...", flush=True)

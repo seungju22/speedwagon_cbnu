@@ -1,0 +1,37 @@
+<launch>
+  <arg name="enable_all_modules_auto_mode"/>
+  <arg name="is_simulation"/>
+  <arg name="input_objects_topic_name"/>
+  <arg name="input_pointcloud_topic_name"/>
+
+  <!-- lane_driving scenario -->
+  <group>
+    <push-ros-namespace namespace="lane_driving"/>
+    <!-- behavior planning module -->
+    <group>
+      <push-ros-namespace namespace="behavior_planning"/>
+      <group>
+        <include file="$(find-pkg-share tier4_planning_launch)/launch/scenario_planning/lane_driving/behavior_planning/behavior_planning.launch.xml">
+          <!-- 12/16t sj: 단일 스레드 컨테이너. 새 경로 받을 때 component_container_mt 가 RCLError(guard condition invalid)로 죽는 경합 완화 시도 (규민 handoff_planning 10절) -->
+          <arg name="container_type" value="component_container"/>
+          <arg name="enable_all_modules_auto_mode" value="$(var enable_all_modules_auto_mode)"/>
+          <arg name="is_simulation" value="$(var is_simulation)"/>
+          <arg name="input_objects_topic_name" value="$(var input_objects_topic_name)"/>
+          <arg name="input_pointcloud_topic_name" value="$(var input_pointcloud_topic_name)"/>
+        </include>
+      </group>
+    </group>
+
+    <!-- motion planning module -->
+    <group>
+      <push-ros-namespace namespace="motion_planning"/>
+      <group>
+        <include file="$(find-pkg-share tier4_planning_launch)/launch/scenario_planning/lane_driving/motion_planning/motion_planning.launch.xml">
+          <arg name="container_type" value="component_container_mt"/>
+          <arg name="input_objects_topic_name" value="$(var input_objects_topic_name)"/>
+          <arg name="input_pointcloud_topic_name" value="$(var input_pointcloud_topic_name)"/>
+        </include>
+      </group>
+    </group>
+  </group>
+</launch>

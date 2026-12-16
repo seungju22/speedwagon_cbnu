@@ -28,3 +28,8 @@ node_modules/
 
 # Autoware Index
 repositories/autoware-index.repos
+
+# SPEEDWAGON (12/17): 파이썬 캐시, 시연 녹화 결과(큰 영상), 로그
+__pycache__/
+*.pyc
+찬일2/v5/auto_demo_*/
