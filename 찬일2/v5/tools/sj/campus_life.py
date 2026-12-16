@@ -3,7 +3,10 @@
 # usage: ~/campus_mobility_sim/.venv-carla/bin/python ~/sj/campus_life.py [--cars 6] [--walkers 20] [--seed 1]
 # Ctrl+C removes everything it spawned.
 import argparse, math, random, signal, sys, time
+import os
 import carla
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import horn  # 12/16 chanil: on_road / sidewalk / honk helpers (tools/horn.py)
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--cars", type=int, default=6)
@@ -14,6 +17,9 @@ ap.add_argument("--vmax", type=float, default=25.0, help="car speed max km/h")
 ap.add_argument("--cross", type=float, default=0.05, help="share of walkers that may cross roads (0..1)")
 ap.add_argument("--keep_ego", type=float, default=40.0, help="no car spawns closer than this to the shuttle (m)")
 ap.add_argument("--radius", type=float, default=150.0, help="keep life within this distance of the shuttle (m)")
+ap.add_argument("--offroad", action="store_true", help="12/16 chanil: spawn and walk to sidewalk points only (cross roads only on the way)")
+ap.add_argument("--honk", type=float, default=0.0, help="12/16 chanil: walker on the road ahead of the shuttle longer than this (s) is sent to the sidewalk (0 = off)")
+ap.add_argument("--honk_range", type=float, default=30.0)
 a = ap.parse_args()
 random.seed(a.seed)
 
@@ -86,6 +92,8 @@ def near_nav(dmin):
     for _ in range(300):
         loc = world.get_random_location_from_navigation()
         if loc is not None and far_from_ego(loc, dmin) and not far_from_ego(loc, a.radius):
+            if a.offroad and horn.on_road(cmap, loc):
+                continue
             return loc
     return None
 
@@ -123,7 +131,7 @@ def blocked(car):
     f = tf.get_forward_vector()
     p = tf.location
     best = None
-    others = [E] + [c["a"] for c in cars if c is not car] + walkers
+    others = [E] + [c["a"] for c in cars if c is not car] + walkers + scen   # 12/16 chanil: + auto_demo scene actors
     for o in others:
         try:
             q = o.get_location()
@@ -138,6 +146,8 @@ def blocked(car):
 
 
 t_last, n_tick, fps = time.time(), 0, 0.0
+road_t = {}
+scen = []
 try:
     while not stop[0]:
         snap = world.wait_for_tick(10.0)
@@ -175,6 +185,26 @@ try:
                 if nc:
                     cars.append(nc)
         n_tick += 1
+        if n_tick % 20 == 1:   # 12/16 chanil: auto_demo / carla_scene actors (role_name scenario_*/obstacle) so campus cars stop for them
+            acts = world.get_actors()   # static props skipped: ~19k of them in the tour world
+            scen = [x for x in list(acts.filter("vehicle.*")) + list(acts.filter("walker.*"))
+                    if x.attributes.get("role_name", "").startswith("scenario")]
+        if a.honk > 0 and n_tick % 10 == 0:   # 12/16 chanil: shuttle-front road walkers -> sidewalk (crossers pass in a few s)
+            for w, c in zip(walkers, ctrls):
+                try:
+                    q = w.get_location()
+                    if horn.ahead_of(E, q, a.honk_range, 6.0) and horn.on_road(cmap, q):
+                        road_t[w.id] = road_t.get(w.id, 0.0) + 10 * dt
+                        if road_t[w.id] > a.honk:
+                            dst = horn.sidewalk_near(world, cmap, q, 8.0, 40.0)
+                            if dst is not None:
+                                c.go_to_location(dst); c.set_max_speed(1.8)
+                                print(f"honk: walker {w.id} sent to the sidewalk", flush=True)
+                            road_t[w.id] = 0.0
+                    else:
+                        road_t[w.id] = 0.0
+                except RuntimeError:
+                    pass
         if n_tick % 100 == 0:
             for car in list(cars):
                 if far_from_ego(car["a"].get_location(), 1.8 * a.radius):
