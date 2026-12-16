@@ -45,6 +45,10 @@ def params_from_env():
     if ENV("SHUTTLE_DIRECT_LEGS") is not None:   # [sungju 12/15j] e.g. "4-6,3-6" ; "" = no shortcuts
         dv = ENV("SHUTTLE_DIRECT_LEGS").strip()   # [sungju 12/15k] all / none / "4-6,3-6"
         kw["DIRECT_LEGS"] = dv if dv in ("all", "none") else {tuple(x.split("-")) for x in dv.split(",") if "-" in x}
+    if ENV("SHUTTLE_DIRECTION") == "reverse" and ENV("SHUTTLE_REVERSE_DIRECT") != "1":
+        # 성주 최단 경로 예외(DIRECT_ON·DIRECT_XY)는 정방향 구간 기준이라, 반대 방향(3-2, 2-1 등)에 쓰면
+        # 도서관 남문·정방향 경유점을 거쳐 엉뚱하게 돎 -> 반대 방향은 노선 파일 경로 그대로 (정방향은 영향 없음)
+        kw["DIRECT_LEGS"] = "none"
     kw["IDLE_PARK"] = load_park()
     return Params(**kw)
 

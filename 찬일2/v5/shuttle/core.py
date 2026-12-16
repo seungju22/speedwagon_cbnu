@@ -498,13 +498,23 @@ class ShuttleCore:
                 self.state = "STARTING"                  # 정류장에 서서 기다리는 중: 여기서 내림
                 self.await_dest = False
                 act = "here"
-            elif st in ("MOVING", "STARTING", "IDLE"):
+            elif st == "HALTED" and self.still_at_stop(self.cur_key):
+                self.retry_job = None                    # 출발 실패로 정류장에 서 있음: 문 열림 버튼과 같이 여기서 엶
+                self.goal_key, self.leg_stops, self.passed = None, [], set()
+                self.in_leg = False
+                act = "here_halted"
+            elif st in ("MOVING", "STARTING", "IDLE", "HALTED"):
                 self.bell = not self.bell
                 act = "on" if self.bell else "off"
                 if self.bell:
                     self.await_dest = False
             else:
                 act = None
+        if act == "here_halted":
+            self.info(f'하차벨: 출발하지 못해 {self.kname(self.cur_key)}에 서 있어 문을 엽니다. 여기서 내리세요.')
+            self.log_event('bell', self.cur_key, here=True, halted=True)
+            self.open_here(self.cur_key, boarding=False)
+            return
         if act == "here":
             self.info(f'하차벨: {self.kname(self.cur_key)}에 서 있어 문을 엽니다. 여기서 내리세요.')
             self.log_event('bell', self.cur_key, here=True)
@@ -658,6 +668,11 @@ class ShuttleCore:
             if boarding:
                 self.mark_boarding(k)
             self.await_dest = False
+            bell_was = self.bell
+            self.bell = False                        # 버스처럼: 정류장에서 문이 열리면 하차벨은 꺼짐 (여기서 내릴 수 있었으니)
+        if bell_was:
+            self.info('하차벨: 여기서 문이 열려 하차벨을 껐습니다. (다음 정류장에서도 내리려면 다시 누르세요)')
+            self.log_event('bell_cleared', k, why='door_open_here')
 
     # ---------- 비상정지 ----------
     def estop_press(self):

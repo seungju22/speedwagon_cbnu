@@ -607,6 +607,18 @@ def test_open_reopens_while_still_at_stop():
     assert until_dwell(s, "4")                     # 다시 닫히면 원래 도착지로
 
 
+def test_bell_cleared_when_door_reopens_here():
+    # 출발 직전 하차벨(다음 정류장) -> 같은 정류장에서 문이 다시 열림 -> 하차벨 꺼짐, 다음 정류장(후문)을 건너뛰고 도착지(4)로
+    s = leaving_yangseong()
+    s.cmd("bell")
+    assert s.core.bell
+    s.cmd("open")
+    assert s.state == "DWELL" and s.core.dwell_key == "2" and not s.core.bell
+    assert events(s, "bell_cleared")
+    assert until_dwell(s, "4")
+    assert not [e for e in s.core.log if e["event"] == "arrive" and e["stop"] == "3"]
+
+
 def test_station_call_and_dest_here_reopen():
     s = leaving_yangseong()
     s.cmd("call", "2")                             # 뛰어온 사람이 정류장 버튼
@@ -670,6 +682,21 @@ def test_open_when_halted_at_stop():
     assert s.state == "DWELL" and s.core.dwell_key == "2" and s.core.door_open
     s.cmd("close")
     assert until_dwell(s, "4")                     # 다시 출발해서 원래 도착지로
+
+
+def test_bell_when_halted_at_stop_opens_here():
+    """출발 실패로 정류장에 멈춰 있을 때 하차벨 = 여기서 문 열기 (문 열림 버튼과 같음)"""
+    s = mk()
+    s.cmd("call", "2")
+    assert until_dwell(s, "2")
+    s.B.fail_depart = 1
+    s.cmd("dest", "4")
+    s.cmd("close")
+    s.run(10, until=lambda s: s.core.state == "HALTED")
+    s.cmd("bell")
+    assert s.state == "DWELL" and s.core.dwell_key == "2" and s.core.door_open and not s.core.bell
+    s.cmd("close")
+    assert until_dwell(s, "4")
 
 
 def test_open_refused_when_halted_mid_road():

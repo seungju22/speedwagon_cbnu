@@ -7,6 +7,15 @@
 판단 로직(`shuttle/core.py`)은 ROS 를 몰라서 CARLA·Autoware 없이 가짜 시뮬레이터로 시험할 수 있다.
 
 
+## 12/16 하차벨: 정류장에서 문이 열리면 꺼짐
+
+- 버스처럼 정류장에서 문이 열리면 어떤 이유든(도착, 출발 직전 다시 열기, 출발 실패 뒤 열기, 대기 중 열기) 하차벨을 끈다.
+  예전에는 출발 직전 하차벨(다음 정류장) → 같은 정류장에서 문 다시 열림이면 하차벨이 남아 다음 정류장에 한 번 더 섰음.
+  기록 `bell_cleared`, 안내 "여기서 문이 열려 하차벨을 껐습니다".
+- 출발 실패로 정류장에 멈춰 있을 때 하차벨 = 여기서 문 열기(문 열림 버튼과 같음). 길 가운데서 멈췄으면 다음 정류장 정차로 켜짐 (예전엔 "처리할 수 없음").
+- 비상정지 중 대피용 문 열림은 정류장이 아니라서 하차벨을 끄지 않음.
+- 시험 2개 추가(72개 통과).
+
 ## 12/16 문 열리고 닫히는 시간 (찬일)
 - `DOOR_MOVE_SEC = 2.0` (shuttle/core.py Params): 도착하면 2초 동안 열리고, 다 열린 뒤 정차 시간(5초)을 셈, 끝나면 2초 동안 닫히고 다 닫힌 뒤에야 출발
 - 닫히는 중에 **문 열림·같은 정류장 호출·하차벨**을 누르면 엘리베이터처럼 다시 열림 (닫힌 만큼만 다시 열리는 데 걸림, 기록 이벤트 `door_reverse`)
@@ -44,6 +53,9 @@
 
 
 ### 반대 방향 한 바퀴 (12/15, 정방향과 따로)
+- **12/16 반대 방향은 최단 경로 예외를 끔**: 성주 `DIRECT_ON`·`DIRECT_XY`는 정방향 구간(3-2, 2-1 등) 기준이라 반대 방향에 쓰면 도서관 남문·정방향 경유점을 거쳐 돎. `SHUTTLE_DIRECTION=reverse`면 `DIRECT_LEGS=none`(노선 파일 경로 그대로). 일부러 켜려면 `SHUTTLE_REVERSE_DIRECT=1`. 정방향은 그대로
+- **12/16 CARLA 없이 확인 (노트북)**: `bash tools/psim_reverse.sh` -> Autoware 플래닝 시뮬레이터(동결 지도 v3.3zb, 스프린터 차체) + 판단(반대 방향) + `reverse_lap.py` 한 바퀴. 구간마다 경로가 나오는지·반대 차로·후문 고리를 따라가는지 확인. CARLA 차 움직임·인지·정차 오차는 못 봄. 결과 `~/reverse_lap_<시각>/result.txt`, 로그 `~/psim_reverse_logs/`
+- **12/16 zip·GitHub 판에는 `tools/run_reverse.sh`, `tools/reverse_lap.py` 가 없음** (발표 뒤로 미룸). 노선 파일과 `SHUTTLE_DIRECTION=reverse` 옵션만 들어 있고, 기본 실행은 정방향. CARLA 한 바퀴 완주는 아직 확인 안 됨
 - 한 번에: `bash ~/speedwagon_cbnu/찬일2/v5/tools/run_reverse.sh` -> CARLA·Autoware 가 떠 있으면 그대로 쓰고, 없으면 켬 -> 판단을 반대 방향(`SHUTTLE_DIRECTION=reverse`)으로 띄움 -> `tools/reverse_lap.py` 가 정류장 호출을 순서대로 누르며 한 바퀴(정문 -> 개성재 -> 도서관 북문 -> 도서관 남문 -> 후문 -> 양성재 -> 정문, 3,941 m) -> 녹화·기록 -> 끔(`KEEP=1` 이면 안 끔)
 - 결과: `~/reverse_lap_<시각>/` (demo.mp4, result.txt 구간별 시간·정차 오차, summary.md)
 - 정방향 버튼 패널(run_all.sh)이 떠 있으면 먼저 Ctrl+C 로 끄고 실행
