@@ -1,0 +1,3 @@
+1d7b0c72536063e22dc33b1f0c636afff52acd76ded6218a0fdcd5a758de6938  td2 lanelet2_map.osm (이 폴더)
+4f35823fa736d283c052515fea8f0e74929c1d4d971159077f2a9d1e3fb11d20  동결 Lanelet2 v3.3zb (handoff4/map/maps/v33zb/lanelet2_map.osm)
+edb3b42b6bc3b3c1347cff7f533d764cdba0303f14a23e24bb8393421adb58e1  도로망 v3.26 xodr (handoff4/map/maps/v326/cbnu_campus_v326.xodr)

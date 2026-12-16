@@ -1,0 +1,6 @@
+# 수정판 td2(turn_direction left/right 만, straight 뺌). 팀 시연·통합에 안 씀. 원본 integration/config/s118_td2_map.override.yaml 에서 이 주석 줄만 바꾼 사본
+# 쓸 때: MAP_COMPOSE=$I/config/s118_td2_map.override.yaml MAP_PATH=/home/aw/s118_td2/OpenDriveMap
+services:
+  planning-simulator:
+    volumes:
+      - ${HOME}/campus_mobility_sim/integration/maps/s118_td2/OpenDriveMap:/home/aw/s118_td2/OpenDriveMap:ro
