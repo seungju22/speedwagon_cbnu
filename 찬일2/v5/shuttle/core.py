@@ -36,7 +36,7 @@ class Params:
     OPERATION = "demand"          # "demand" = 호출 있을 때만 / "circulate" = 호출 없어도 계속 순환
     INITIAL_KEY = "1"
     IDLE_MODE = "park"            # "park" = 길 밖 대기 칸 (없으면 IDLE_HOME) / "home" / "stay" = 제자리
-    IDLE_HOME = "6"               # 개성재 = 다음이 정문이라 아침 수요에 가장 빨리 감
+    IDLE_HOME = "1"               # 정문 = 같은 방향 2차로라 서 있어도 뒤차가 옆 차로로 지나감 (개성재는 1차로라 길을 막음)
     IDLE_PARK = None              # config/park.yaml 에서 읽음 {"name", "after", "goal": (x, y, qz, qw)}
     IDLE_TO_PARK_SEC = 30.0
     AWAIT_DEST_MAX_SEC = 90.0
@@ -44,6 +44,7 @@ class Params:
     REMIND_SEC = 20.0
     DWELL_SEC = 5.0
     MIN_DWELL_SEC = 2.0
+    DOOR_MOVE_SEC = 2.0           # [12/16] 문이 열리거나 닫히는 데 걸리는 시간. 닫히는 도중 문 열림 -> 다시 열림 (0 이면 예전처럼 바로)
     ALLOW_STATION_CANCEL = True
     COMMIT_DIST_M = 25.0
     EST_SPEED = 4.2               # m/s, 도착 예상 시간용 (CARLA 로그 약 4.18 m/s)
@@ -125,6 +126,8 @@ class ShuttleCore:
         self.boarded_at = None
         self.dest_since_board = False
         self.door_open = False
+        self.door_phase = "closed"         # opening / open / closing / closed (문이 움직이는 시간)
+        self.door_t = 0.0                  # opening·closing 이 끝나는 시각
         self.await_dest = False
         self.await_since = 0.0
         self.last_remind = 0.0
@@ -356,7 +359,7 @@ class ShuttleCore:
         P = self.P
         moving = self.state in ("MOVING", "ESTOP") and self.B.speed() > 0.5
         first = 0.0 if d == 0 else (P.STOP_OVERHEAD_SEC * (0.5 if moving else 1.0))
-        return d / P.EST_SPEED + first + before * (P.DWELL_SEC + P.STOP_OVERHEAD_SEC)
+        return d / P.EST_SPEED + first + before * (P.DWELL_SEC + 2 * max(P.DOOR_MOVE_SEC, 0.0) + P.STOP_OVERHEAD_SEC)
 
     # ---------- 정류장 호출 ----------
     def station_button(self, k, held=False, direction="up"):
@@ -373,7 +376,7 @@ class ShuttleCore:
             if state == "DWELL" and self.dwell_key == k:
                 self.dwell_until = max(self.dwell_until, self.now() + self.P.DWELL_SEC)
                 self.mark_boarding(k)
-                here = "dwell"
+                here = "dwell_reverse" if self.door_phase == "closing" else "dwell"
             elif state == "IDLE" and self.cur_key == k and not self.at_park:
                 self.state = "STARTING"
                 self.mark_boarding(k)
@@ -384,6 +387,10 @@ class ShuttleCore:
                 self.add_request(k, "station")
                 here = None
                 eta = self.eta_sec(k)
+        if here == "dwell_reverse":
+            self.info(f'{self.kname(k)} 호출: 닫히던 문을 다시 엽니다.')
+            self.reverse_door_closing()
+            return
         if here == "dwell":
             self.info(f'{self.kname(k)} 호출: 문이 열려 있어 {self.P.DWELL_SEC:.0f}초 더 기다립니다.')
             return
@@ -486,7 +493,7 @@ class ShuttleCore:
             st = self.state
             if st == "DWELL":
                 self.dwell_until = max(self.dwell_until, self.now() + self.P.DWELL_SEC)
-                act = "extend"
+                act = "reverse" if self.door_phase == "closing" else "extend"
             elif st == "IDLE" and not self.at_park and not self.bell:
                 self.state = "STARTING"                  # 정류장에 서서 기다리는 중: 여기서 내림
                 self.await_dest = False
@@ -502,6 +509,10 @@ class ShuttleCore:
             self.info(f'하차벨: {self.kname(self.cur_key)}에 서 있어 문을 엽니다. 여기서 내리세요.')
             self.log_event('bell', self.cur_key, here=True)
             self.open_here(self.cur_key, boarding=False)
+            return
+        if act == "reverse":
+            self.info('하차벨: 닫히던 문을 다시 엽니다.')
+            self.reverse_door_closing()
             return
         if act == "extend":
             self.info(f'하차벨: 문을 {self.P.DWELL_SEC:.0f}초 더 열어 둡니다.')
@@ -524,7 +535,9 @@ class ShuttleCore:
             st = self.state
             if held and (st == "DWELL" or (st == "IDLE" and not self.at_park)):
                 self.button_held = True
-            if st == "DWELL":
+            if st == "DWELL" and self.door_phase == "closing":
+                act = "reverse"
+            elif st == "DWELL":
                 self.dwell_until = max(self.dwell_until, self.now() + self.P.DWELL_SEC)
                 act = "extend"
             elif st == "IDLE" and not self.at_park:
@@ -561,6 +574,9 @@ class ShuttleCore:
             if held:
                 with self.lock:
                     self.button_held = True
+            return
+        if act == "reverse":
+            self.reverse_door_closing()
             return
         if act == "extend":
             self.info('문 열림: 문을 더 열어 둡니다.')
@@ -609,6 +625,27 @@ class ShuttleCore:
         else:
             self.info('문 닫힘: 주행 중이라 문이 이미 닫혀 있습니다.')
 
+    def start_door_open(self):
+        """문 열기 시작 (lock 잡은 채로 부름). 다 열린 뒤부터 정차 시간을 셈"""
+        now = self.now()
+        mv = max(self.P.DOOR_MOVE_SEC, 0.0)
+        self.door_phase = "opening" if mv > 0 else "open"
+        self.door_t = now + mv
+        self.dwell_until = now + mv + self.P.DWELL_SEC
+
+    def reverse_door_closing(self):
+        """닫히는 중인 문을 다시 엶 (엘리베이터처럼). 닫힌 만큼만 다시 열리는 데 걸림"""
+        with self.lock:
+            if self.state != "DWELL" or self.door_phase != "closing":
+                return
+            now = self.now()
+            closed_part = max(0.0, self.P.DOOR_MOVE_SEC - (self.door_t - now))
+            self.door_phase, self.door_t = "opening", now + closed_part
+            self.dwell_until = self.door_t + self.P.DWELL_SEC
+            k = self.dwell_key
+        self.info(f'문 열림: 닫히던 문을 {self.kname(k)}에서 다시 엽니다.')
+        self.log_event('door_reverse', k)
+
     def open_here(self, k, boarding=True):
         with self.lock:
             self.state = "DWELL"
@@ -616,7 +653,7 @@ class ShuttleCore:
             self.dwell_key = k
             self.dwell_xy, self.dwell_xy_key = self.pose_xy(), k   # 실제로 선 자리 (다시 열기 판단 기준)
             self.dwell_start = self.now()
-            self.dwell_until = self.dwell_start + self.P.DWELL_SEC
+            self.start_door_open()
             self.dwell_info = '탑승' if boarding else '문 열림 버튼'
             if boarding:
                 self.mark_boarding(k)
@@ -704,6 +741,7 @@ class ShuttleCore:
                 self.requests.pop(self.dwell_key, None)
                 self.state = "DWELL"
                 self.door_open = True
+                self.door_phase, self.door_t = "open", now
                 self.dwell_start = now
                 self.dwell_until = now + self.P.DWELL_SEC
             elif prev == "IDLE":
@@ -784,7 +822,19 @@ class ShuttleCore:
         elif state == "DWELL":
             if self.button_held:
                 self.dwell_until = max(self.dwell_until, now + self.P.DWELL_SEC)
-            if now >= self.dwell_until:
+                if self.door_phase == "closing":
+                    self.reverse_door_closing()
+            if self.door_phase == "opening" and now >= self.door_t:
+                with self.lock:
+                    self.door_phase = "open"
+            if self.door_phase == "open" and now >= self.dwell_until:
+                if self.P.DOOR_MOVE_SEC <= 0:
+                    self.finish_dwell()
+                else:
+                    with self.lock:
+                        self.door_phase, self.door_t = "closing", now + self.P.DOOR_MOVE_SEC
+                    self.info(f'{self.kname(self.dwell_key)} 문이 닫힙니다. (닫히는 동안 문 열림을 누르면 다시 열림)')
+            elif self.door_phase == "closing" and now >= self.door_t:
                 self.finish_dwell()
         elif state == "IDLE":
             if self.requests or self.bell or (self.P.OPERATION == "circulate" and not self.await_dest):
@@ -1232,13 +1282,13 @@ class ShuttleCore:
                 self.dwell_xy, self.dwell_xy_key = self.pose_xy(), k   # 실제로 선 자리 (다시 열기 판단 기준)
                 self.dwell_info = info
                 self.dwell_start = self.now()
-                self.dwell_until = self.dwell_start + self.P.DWELL_SEC
+                self.start_door_open()
         self.log_event('arrive', k, stop_err_m=err, door=not quiet)
         if quiet:
             self.info(f'{self.kname(k)} 도착 (요청 없음, 문 열지 않음)')
             self.jobs.put(self.job_next_leg)
             return
-        self.info(f'{self.kname(k)} 정차, 문 열림: {info}. {self.P.DWELL_SEC:.0f}초 뒤 출발'
+        self.info(f'{self.kname(k)} 정차, 문 열림: {info}. 문 열고 {self.P.DWELL_SEC:.0f}초 뒤 닫고 출발'
                   + (f' (정차 오차 {err:.2f} m)' if err is not None else ''))
 
     def finish_dwell(self):
@@ -1249,6 +1299,7 @@ class ShuttleCore:
             k = self.dwell_key
             self.dwell_key = None
             self.door_open = False
+            self.door_phase = "closed"
             warn = self.boarded_at == k and not self.dest_since_board
             if warn:
                 if self.P.NO_DEST_POLICY == "loop":
@@ -1547,6 +1598,8 @@ class ShuttleCore:
             return {
                 "state": st, "state_ko": STATE_KO.get(st, st),
                 "door_open": self.door_open, "door_held": self.button_held,
+                "door_phase": self.door_phase if st == "DWELL" else ("open" if self.door_open else "closed"),
+                "door_move_sec": self.P.DOOR_MOVE_SEC,
                 "cur": self.cur_key, "here": here, "last": self.last_key(), "at_park": self.at_park,
                 "goal": goal, "goal_name": self.kname(goal) if goal else None,
                 "dwell_key": self.dwell_key,

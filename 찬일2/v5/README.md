@@ -7,6 +7,14 @@
 판단 로직(`shuttle/core.py`)은 ROS 를 몰라서 CARLA·Autoware 없이 가짜 시뮬레이터로 시험할 수 있다.
 
 
+## 12/16 문 열리고 닫히는 시간 (찬일)
+- `DOOR_MOVE_SEC = 2.0` (shuttle/core.py Params): 도착하면 2초 동안 열리고, 다 열린 뒤 정차 시간(5초)을 셈, 끝나면 2초 동안 닫히고 다 닫힌 뒤에야 출발
+- 닫히는 중에 **문 열림·같은 정류장 호출·하차벨**을 누르면 엘리베이터처럼 다시 열림 (닫힌 만큼만 다시 열리는 데 걸림, 기록 이벤트 `door_reverse`)
+- 정차 한 번에 약 4초 늘어남 -> 도착 예상 시간 계산에도 넣음. 비상정지 중 대피용 문은 지금처럼 바로 열고 닫힘
+- 패널: 문 칸에 열리는 중·열림·닫히는 중·닫힘, 문 그림이 2초 동안 움직임
+- 예전처럼 바로 열고 닫기: Params(DOOR_MOVE_SEC=0)
+- 시험 4개 추가(69개 통과). 가짜 4시간 운행(최단 경로·순환 각각): 멈춤 0, 닫히는 중 다시 열림 10~12회 정상
+
 ## 12/16 통합: 성주 v3_1216 + 규민 문서 (찬일 정리)
 - **판단(shuttle/core.py)**: 성주 수정 합침 (찬일 12/15 오후 수정과 충돌 없음)
   - 최단 경로 운행: `run_v5.sh` 가 기본으로 `SHUTTLE_DIRECT_LEGS=all` -> 구간마다 Autoware 최단 경로, 시험으로 찾은 예외만 경유 정류장(`DIRECT_ON`)·경유 좌표(`DIRECT_XY`). 예전 순환 노선으로: `SHUTTLE_DIRECT_LEGS=none bash run_all.sh`
@@ -115,7 +123,7 @@ RViz 에 `/shuttle/markers`(MarkerArray)를 추가하면 정류장·유턴 확�
 - 노선: **1 정문 안쪽 → 2 양성재 → 3 후문 안쪽 → 4 도서관 남문 → 5 도서관 북문 → 6 개성재 → 1**, 한 바퀴 3,430.5 m (규민 `circulation_v33k_r1_sprinter.yaml`)
 - 눌린 정류장(정류장 호출 + 차 안 도착지 + 하차벨)에만 서고 나머지는 경유점으로 지나감. 가는 길 앞쪽 정류장이 새로 눌리면 목표를 앞당김
 - 운행 방식: `demand`(호출 있을 때만, 기본) / `circulate`(호출 없어도 계속 순환)
-- 할 일이 없을 때: `park`(길 밖 대기 칸, 기본. 지금 지도엔 칸이 없어 개성재로 감) / `home`(정류장) / `stay`(제자리)
+- 할 일이 없을 때: `park`(길 밖 대기 칸, 기본. 지금 지도엔 칸이 없어 정문으로 감. 12/16에 개성재→정문으로 바꿈: 개성재는 한 방향 1차로라 서 있으면 뒤차가 못 지나가고, 정문은 같은 방향 2차로라 옆 차로로 지나감) / `home`(정류장) / `stay`(제자리)
 - 패널(웹): 정류장 ▲ 호출, 차 안 도착지 1~6, 하차벨, 문 열림·닫힘, 비상정지(스페이스바)·해제, 재시도. 불 켜진 버튼을 다시 누르면 취소
 - 패널 노선도: 점선 = 정류장 순서(개략), **파란 선 = 셔틀이 실제로 달린 길**(브라우저에 노선별로 저장돼 다음 실행에도 보임). 12/15 전에는 점선만 있어서 실제 도로를 달리는 차가 노선 밖으로 벗어나 보였음
 - 기록: 정차 오차, 호출 대기 시간, 유턴 대기, 막힘 사건 → `/tmp/shuttle/shuttle_log_*.jsonl`
@@ -323,7 +331,7 @@ v5/
 | `SHUTTLE_ROUTE` | | 노선 파일 경로 직접 지정 |
 | `SHUTTLE_OPERATION` | demand | `circulate` = 호출 없어도 순환 |
 | `SHUTTLE_DIRECTION` | forward | `reverse` = 반대 방향 노선 (2대 운행 B) |
-| `SHUTTLE_IDLE_MODE` / `SHUTTLE_IDLE_HOME` | park / 6 | 할 일 없을 때 `park` / `home` / `stay` |
+| `SHUTTLE_IDLE_MODE` / `SHUTTLE_IDLE_HOME` | park / 1 | 할 일 없을 때 `park` / `home` / `stay` |
 | `SHUTTLE_DWELL_SEC` | 5 | 정차 시간 |
 | `SHUTTLE_WATCHDOG` / `SHUTTLE_UTURN_GATE` | 1 / 1 | 0 이면 끔 |
 | `SHUTTLE_STUCK_SEC` / `SHUTTLE_STUCK_ALERT_SEC` | 20 / 40 | 막힘 1·2단계 |

@@ -97,7 +97,7 @@ def test_just_passed_stop_waits_next_lap():
     s.cmd("call", "2")                      # 방금 지나친 정류장
     assert until_dwell(s, "4")
     assert "2" in s.core.requests          # 아직 안 태움
-    s.run(5)
+    s.run(5 + 2 * s.core.P.DOOR_MOVE_SEC)  # 문 열림·닫힘 시간 (12/16)
     assert s.core.goal_key == "2" and s.core.leg_stops == ["5", "6", "1"]
     assert until_dwell(s, "2")
 
@@ -466,6 +466,14 @@ def test_park_mode_goes_to_bay_and_leaves_on_call():
     assert not s.core.at_park
 
 
+def test_default_idle_home_is_main_gate():
+    # 개성재는 한 방향 1차로(뒤차가 못 지나감), 정문은 같은 방향 2차로 -> 정문에서 대기
+    assert Params().IDLE_HOME == "1"
+    s = Sim(Params(IDLE_MODE="park", IDLE_PARK=None, IDLE_TO_PARK_SEC=10, INITIAL_KEY="2"))
+    s.run(30)
+    assert s.core.goal_key == "1" or s.core.cur_key == "1"
+
+
 def test_park_mode_without_bay_falls_back_to_home():
     s = Sim(Params(IDLE_MODE="park", IDLE_PARK=None, IDLE_HOME="6", IDLE_TO_PARK_SEC=10))
     s.run(30)
@@ -734,3 +742,57 @@ def test_halt_by_safety_retries_when_clear():
     assert s.state == "HALTED"                      # 아직 붙잡혀 있음
     s.B.control = {"state": "CRUISE", "reason": ""}
     assert until_dwell(s, "3", 300)
+
+
+# ---------- 문 열리고 닫히는 시간 (12/16) ----------
+def _to_closing(s, key):
+    assert until_dwell(s, key)
+    assert s.run(60, until=lambda s: s.core.door_phase == "closing")
+    assert s.state == "DWELL" and s.core.door_open      # 닫히는 중엔 아직 정차
+
+
+def test_door_takes_time_and_car_waits_until_closed():
+    s = mk()
+    s.cmd("call", "2")
+    assert until_dwell(s, "2")
+    assert s.core.door_phase == "opening"
+    s.run(s.core.P.DOOR_MOVE_SEC + 1.5)                         # 판단 주기(약 1초) 여유
+    assert s.core.door_phase == "open"
+    _ = s.run(60, until=lambda s: s.core.door_phase == "closing")
+    t0 = s.core.now()
+    assert s.run(30, until=lambda s: s.state != "DWELL")
+    assert s.core.now() - t0 >= s.core.P.DOOR_MOVE_SEC - 0.2   # 다 닫힌 뒤에야 정차 끝
+    assert not s.core.door_open
+
+
+def test_open_button_while_closing_reopens():
+    s = mk()
+    s.cmd("call", "2")
+    _to_closing(s, "2")
+    s.cmd("open")
+    assert s.core.door_phase == "opening" and s.state == "DWELL"
+    assert events(s, "door_reverse")
+    s.run(s.core.P.DOOR_MOVE_SEC + 1.5)
+    assert s.core.door_phase == "open" and s.state == "DWELL"
+
+
+def test_hall_call_and_bell_while_closing_reopen():
+    s = mk()
+    s.cmd("call", "2")
+    _to_closing(s, "2")
+    s.cmd("call", "2")                       # 밖에서 같은 정류장 호출
+    assert s.core.door_phase == "opening"
+    s2 = mk()
+    s2.cmd("call", "2")
+    _to_closing(s2, "2")
+    s2.cmd("bell")                           # 차 안 하차벨
+    assert s2.core.door_phase == "opening" and s2.state == "DWELL"
+
+
+def test_door_time_zero_keeps_old_behavior():
+    s = mk(DOOR_MOVE_SEC=0.0)
+    s.cmd("call", "2")
+    assert until_dwell(s, "2")
+    assert s.core.door_phase == "open"
+    assert s.run(30, until=lambda s: s.state != "DWELL")
+    assert s.core.door_phase == "closed"

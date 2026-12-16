@@ -67,7 +67,7 @@
   .stats small { display: block; color: var(--muted); font-size: 11px; }
   .door { display: flex; align-items: center; gap: 10px; }
   .door-ico { width: 30px; height: 24px; border: 2px solid #3A3F45; border-radius: 3px; position: relative; overflow: hidden; background: #050505; flex: none; }
-  .door-ico span { position: absolute; top: 0; bottom: 0; width: 50%; background: linear-gradient(90deg, #9AA0A7, #D6DADE); transition: transform .45s ease; }
+  .door-ico span { position: absolute; top: 0; bottom: 0; width: 50%; background: linear-gradient(90deg, #9AA0A7, #D6DADE); transition: transform var(--door-sec, .45s) linear; }
   .door-ico span:first-child { left: 0; } .door-ico span:last-child { right: 0; }
   .door.open .door-ico span:first-child { transform: translateX(-88%); }
   .door.open .door-ico span:last-child { transform: translateX(88%); }
@@ -418,9 +418,11 @@ function render(s) {
   $("arrow").textContent = s.state === "MOVING" || s.state === "STARTING" ? "▶" : "■";
   $("arrow").style.opacity = s.state === "MOVING" ? (Date.now() % 1000 < 600 ? 1 : .35) : 1;
   let l1 = "", l2 = "";
+  const ph = s.door_phase || (s.door_open ? "open" : "closed");
   if (s.state === "DWELL") {
     l1 = `${names[here]} 정차 중`;
-    l2 = s.door_held ? "문 잡는 중 · 놓으면 출발 준비" : `${s.dwell_left.toFixed(0)}초 뒤 문 닫힘`;
+    l2 = ph === "opening" ? "문 열리는 중" : ph === "closing" ? "문 닫히는 중 · 문 열림을 누르면 다시 열림"
+      : s.door_held ? "문 잡는 중 · 놓으면 출발 준비" : `${s.dwell_left.toFixed(0)}초 뒤 문 닫힘`;
   } else if (s.state === "MOVING" || s.state === "STARTING") {
     l1 = (s.going_idle ? "지나가기 " : "다음 ") + (s.goal_name || "-");
     const via = (s.leg_stops || []).filter(k => !(s.passed || []).includes(k)).map(k => names[k]);
@@ -455,9 +457,10 @@ function render(s) {
   $("sub").textContent = `v5 · ${s.route_id || ""} · ${s.operation === "circulate" ? "순환 운행" : "호출 운행"}`;
   $("simbox").classList.toggle("show", !!s.sim);
   $("carlabox").classList.toggle("show", !s.sim);
-  $("door").classList.toggle("open", !!s.door_open);
-  $("doorTxt").textContent = s.door_open ? "열림" : "닫힘";
-  $("doorSub").textContent = s.door_open ? (s.door_held ? "잡는 중" : `${s.dwell_left.toFixed(0)}초`) : "";
+  if (s.door_move_sec) document.documentElement.style.setProperty("--door-sec", `${s.door_move_sec}s`);
+  $("door").classList.toggle("open", ph === "opening" || ph === "open");
+  $("doorTxt").textContent = { opening: "열리는 중", open: "열림", closing: "닫히는 중", closed: "닫힘" }[ph] || "닫힘";
+  $("doorSub").textContent = ph === "open" ? (s.door_held ? "잡는 중" : `${s.dwell_left.toFixed(0)}초`) : "";
 
   const mode = $("mode");
   mode.className = "pill" + (s.autonomous ? " on" : "");
@@ -480,7 +483,7 @@ function render(s) {
     hall.classList.toggle("here", k === here);
     hall.classList.toggle("next", k === nextKey);
     let sub = "";
-    if (k === here) sub += `<span class="tag here">${s.door_open ? "문 열림" : "여기 대기"}</span>`;
+    if (k === here) sub += `<span class="tag here">${!s.door_open ? "여기 대기" : ph === "closing" ? "문 닫히는 중" : ph === "opening" ? "문 열리는 중" : "문 열림"}</span>`;
     if (r && r.station) sub += `<span class="tag wait">호출 ${r.age}초</span>`;
     if (r && r.dest) sub += `<span class="tag off">내릴 사람</span>`;
     if (k !== here) sub += `도착 ${fmtEta(s.eta[k])}`;
